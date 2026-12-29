@@ -432,9 +432,56 @@
   }
 
   function spawnObstacle() {
+    if (level >= 2) {
+      const roll = Math.random();
+      if (roll < 0.28) {
+        // Moving vertical firewall barrier
+        const baseY = GROUND_Y - 120;
+        obstacles.push({
+          type: 'moving_barrier',
+          x: canvas.width + 40,
+          y: baseY,
+          baseY,
+          width: 24,
+          height: 68,
+          phase: Math.random() * Math.PI * 2,
+          color: '#ff2a6d',
+        });
+        return;
+      }
+      if (roll < 0.56) {
+        // Rotating laser obstacle
+        obstacles.push({
+          type: 'rotating_spinner',
+          x: canvas.width + 50,
+          y: GROUND_Y - 92,
+          width: 56,
+          height: 56,
+          angle: Math.random() * Math.PI * 2,
+          color: '#ff007f',
+        });
+        return;
+      }
+      if (roll < 0.78) {
+        // Dynamic pulsing network block
+        obstacles.push({
+          type: 'dynamic_block',
+          x: canvas.width + 40,
+          y: GROUND_Y - 56,
+          baseHeight: 46,
+          width: 34,
+          height: 46,
+          phase: Math.random() * Math.PI * 2,
+          color: '#ff5500',
+        });
+        return;
+      }
+    }
+
     const isHighGate = Math.random() < 0.35;
     if (isHighGate) {
       obstacles.push({
+        type: 'high_gate',
         x: canvas.width + 40,
         y: GROUND_Y - 96,
         width: 36,
@@ -444,6 +491,7 @@
     } else {
       const height = 38 + Math.random() * 34;
       obstacles.push({
+        type: 'ground_barrier',
         x: canvas.width + 40,
         y: GROUND_Y - height,
         width: 28 + Math.random() * 14,
@@ -842,6 +890,17 @@
       const obs = obstacles[i];
       obs.x -= speed * dt;
 
+      if (obs.type === 'moving_barrier') {
+        obs.phase += dt * 3.2;
+        obs.y = obs.baseY + Math.sin(obs.phase) * 48;
+      } else if (obs.type === 'rotating_spinner') {
+        obs.angle += dt * 4.2;
+      } else if (obs.type === 'dynamic_block') {
+        obs.phase += dt * 4.0;
+        obs.height = obs.baseHeight + Math.sin(obs.phase) * 20;
+        obs.y = GROUND_Y - obs.height;
+      }
+
       const obsBox = {
         x: obs.x + 2,
         y: obs.y + 2,
@@ -1124,7 +1183,31 @@
         ctx.shadowColor = obs.color;
         ctx.shadowBlur = 14;
       }
-      ctx.fillRect(obs.x, obs.y, obs.width, obs.height);
+
+      if (obs.type === 'rotating_spinner') {
+        const ocx = obs.x + obs.width / 2;
+        const ocy = obs.y + obs.height / 2;
+        ctx.translate(ocx, ocy);
+        ctx.rotate(obs.angle);
+        ctx.fillRect(-obs.width / 2, -6, obs.width, 12);
+        ctx.fillRect(-6, -obs.height / 2, 12, obs.height);
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(0, 0, 6, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (obs.type === 'dynamic_block') {
+        ctx.fillRect(obs.x, obs.y, obs.width, obs.height);
+        ctx.strokeStyle = '#ffbb88';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(obs.x + 3, obs.y + 3, obs.width - 6, Math.max(4, obs.height - 6));
+      } else if (obs.type === 'moving_barrier') {
+        ctx.fillRect(obs.x, obs.y, obs.width, obs.height);
+        ctx.fillStyle = '#ffccd9';
+        ctx.fillRect(obs.x + 6, obs.y + 6, obs.width - 12, obs.height - 12);
+      } else {
+        ctx.fillRect(obs.x, obs.y, obs.width, obs.height);
+      }
+
       ctx.restore();
     }
 
