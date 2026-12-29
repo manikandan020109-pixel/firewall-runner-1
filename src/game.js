@@ -136,6 +136,15 @@
       };
     },
 
+    // Exact circle boundary matching the rendered Firewall Shield dome
+    getShieldCircle() {
+      return {
+        x: this.x + this.width / 2,
+        y: this.y + this.height / 2,
+        radius: this.isSliding ? 28 : 38,
+      };
+    },
+
     jump() {
       if (this.jumpsLeft > 0) {
         this.isSliding = false;
@@ -641,12 +650,21 @@
     }
 
     const hitbox = player.getHitbox();
+    const shieldCircle = player.shieldActive ? player.getShieldCircle() : null;
 
+    // Accurate network obstacle collision (player hitbox + slight inset on obstacle)
     for (let i = obstacles.length - 1; i >= 0; i--) {
       const obs = obstacles[i];
       obs.x -= speed * dt;
 
-      if (rectsOverlap(hitbox, obs)) {
+      const obsBox = {
+        x: obs.x + 2,
+        y: obs.y + 2,
+        width: Math.max(4, obs.width - 4),
+        height: Math.max(4, obs.height - 4),
+      };
+
+      if (rectsOverlap(hitbox, obsBox)) {
         triggerGameOver();
         return;
       }
@@ -656,7 +674,7 @@
       }
     }
 
-    // Update Malicious Packet Enemies
+    // Update Malicious Packet Enemies with accurate shield-circle & hitbox checks
     for (let i = enemies.length - 1; i >= 0; i--) {
       const en = enemies[i];
       en.phase += dt * 6;
@@ -669,14 +687,22 @@
         en.y += (targetY - en.y) * Math.min(1, dt * 1.8);
       }
 
-      if (rectsOverlap(hitbox, en)) {
-        if (player.shieldActive) {
-          // Block & shatter the malicious packet!
-          score += 40;
-          spawnParticles(en.x + en.width / 2, en.y + en.height / 2, '#00f3ff', 14);
-          enemies.splice(i, 1);
-          continue;
-        }
+      const enBox = {
+        x: en.x + 3,
+        y: en.y + 3,
+        width: Math.max(4, en.width - 6),
+        height: Math.max(4, en.height - 6),
+      };
+
+      // Check Firewall Shield dome first so packets shatter cleanly on contact with the shield edge
+      if (shieldCircle && circleRectOverlap(shieldCircle, enBox)) {
+        score += 40;
+        spawnParticles(en.x + en.width / 2, en.y + en.height / 2, '#00f3ff', 14);
+        enemies.splice(i, 1);
+        continue;
+      }
+
+      if (rectsOverlap(hitbox, enBox)) {
         triggerGameOver();
         return;
       }
