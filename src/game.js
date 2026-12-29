@@ -380,12 +380,14 @@
   let particles = [];
   let checkpoints = [];
   let enemies = [];
+  let powerups = [];
   let floatingTexts = [];
   let blockedCount = 0;
   let blockStreak = 0;
   let checkpointTimer = 6.0;
   let checkpointIndex = 0;
   let enemyTimer = 3.2;
+  let powerupTimer = 7.5;
 
   // Cyber Network Background (glowing nodes + digital particles)
   const NODE_COUNT = 26;
@@ -560,6 +562,25 @@
     }
   }
 
+  function spawnPowerup() {
+    const types = ['energy', 'protection', 'bonus'];
+    const type = types[Math.floor(Math.random() * types.length)];
+    const colorMap = {
+      energy: '#00f3ff',
+      protection: '#00ffaa',
+      bonus: '#ffd700',
+    };
+    const heightOffset = Math.random() < 0.5 ? 52 : 112;
+    powerups.push({
+      type,
+      x: canvas.width + 40,
+      y: GROUND_Y - heightOffset,
+      radius: 13,
+      pulse: 0,
+      color: colorMap[type],
+    });
+  }
+
   function spawnCheckpoint() {
     checkpointIndex++;
     checkpoints.push({
@@ -681,12 +702,14 @@
     particles = [];
     checkpoints = [];
     enemies = [];
+    powerups = [];
     floatingTexts = [];
     blockedCount = 0;
     blockStreak = 0;
     checkpointTimer = 6.0;
     checkpointIndex = 0;
     enemyTimer = 3.2;
+    powerupTimer = 7.5;
     player.reset();
 
     updateHud();
@@ -700,12 +723,14 @@
     particles = [];
     checkpoints = [];
     enemies = [];
+    powerups = [];
     floatingTexts = [];
     blockedCount = 0;
     blockStreak = 0;
     checkpointTimer = 6.0;
     checkpointIndex = 0;
     enemyTimer = 3.2;
+    powerupTimer = 7.5;
     player.reset();
     showOverlay(startScreen);
   }
@@ -994,6 +1019,43 @@
         shards.splice(i, 1);
       }
     }
+
+    // Spawn and update collectible power-ups
+    powerupTimer -= dt;
+    if (powerupTimer <= 0) {
+      spawnPowerup();
+      powerupTimer = 7.0 + Math.random() * 5.0;
+    }
+
+    for (let i = powerups.length - 1; i >= 0; i--) {
+      const pu = powerups[i];
+      pu.x -= speed * dt;
+      pu.pulse += dt * 5;
+
+      if (circleRectOverlap(pu, hitbox)) {
+        if (pu.type === 'energy') {
+          player.shieldCooldown = 0;
+          spawnFloatingText(pu.x, pu.y - 12, 'ENERGY FULL!', '#00f3ff');
+        } else if (pu.type === 'protection') {
+          player.shieldActive = true;
+          player.shieldTimer = 2.6;
+          player.shieldCooldown = 0;
+          invulnTimer = Math.max(invulnTimer, 2.6);
+          spawnFloatingText(pu.x, pu.y - 12, 'SHIELD BOOST!', '#00ffaa');
+        } else {
+          score += 100;
+          spawnFloatingText(pu.x, pu.y - 12, '+100 BONUS!', '#ffd700');
+        }
+        spawnParticles(pu.x, pu.y, pu.color, 16);
+        updateHud();
+        powerups.splice(i, 1);
+        continue;
+      }
+
+      if (pu.x + pu.radius < -20) {
+        powerups.splice(i, 1);
+      }
+    }
   }
 
   function drawBackground(ctx) {
@@ -1185,6 +1247,34 @@
       ctx.beginPath();
       ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2);
       ctx.fill();
+      ctx.restore();
+    }
+
+    // Draw Collectible Power-Ups
+    for (const pu of powerups) {
+      const scale = 1 + Math.sin(pu.pulse) * 0.12;
+      ctx.save();
+      ctx.translate(pu.x, pu.y);
+      ctx.scale(scale, scale);
+      if (glowEnabled) {
+        ctx.shadowColor = pu.color;
+        ctx.shadowBlur = 16;
+      }
+      ctx.fillStyle = 'rgba(5, 10, 24, 0.9)';
+      ctx.strokeStyle = pu.color;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, pu.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = pu.color;
+      ctx.font = 'bold 12px Segoe UI, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const icon = pu.type === 'energy' ? '⚡' : pu.type === 'protection' ? '🛡' : '+';
+      ctx.fillText(icon, 0, 1);
       ctx.restore();
     }
 
