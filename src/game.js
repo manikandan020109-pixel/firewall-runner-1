@@ -7,6 +7,12 @@
   const shardsEl = document.getElementById('shards');
   const highScoreEl = document.getElementById('high-score');
   const finalScoreEl = document.getElementById('final-score-value');
+  const healthBarEl = document.getElementById('health-bar');
+  const healthTextEl = document.getElementById('health-text');
+  const timerEl = document.getElementById('timer');
+  const energyBarEl = document.getElementById('energy-bar');
+  const energyTextEl = document.getElementById('energy-text');
+  const levelEl = document.getElementById('level');
 
   // Overlays
   const startScreen = document.getElementById('start-screen');
@@ -57,6 +63,10 @@
   let speed = BASE_SPEED;
   let score = 0;
   let shardCount = 0;
+  let health = 100;
+  let elapsedTime = 0;
+  let level = 1;
+  let invulnTimer = 0;
   let highScore = Number(localStorage.getItem('firewallRunnerHighScore') || 0);
   let gridOffset = 0;
   let spawnTimer = 0;
@@ -548,12 +558,57 @@
     return dx * dx + dy * dy < circle.radius * circle.radius;
   }
 
+  function formatTime(sec) {
+    const total = Math.floor(sec);
+    const m = String(Math.floor(total / 60)).padStart(2, '0');
+    const s = String(total % 60).padStart(2, '0');
+    return `${m}:${s}`;
+  }
+
+  function updateHud() {
+    scoreEl.textContent = Math.floor(score);
+    shardsEl.textContent = shardCount;
+    timerEl.textContent = formatTime(elapsedTime);
+    levelEl.textContent = level;
+
+    const clampedHealth = Math.max(0, Math.min(100, Math.round(health)));
+    healthBarEl.style.width = `${clampedHealth}%`;
+    healthTextEl.textContent = `${clampedHealth}%`;
+
+    let energyPct = 100;
+    let energyLabel = 'READY';
+    if (player.shieldActive) {
+      energyPct = Math.max(0, (player.shieldTimer / 1.6) * 100);
+      energyLabel = 'ACTIVE';
+    } else if (player.shieldCooldown > 0) {
+      energyPct = Math.max(0, ((3.0 - player.shieldCooldown) / 3.0) * 100);
+      energyLabel = `${Math.round(energyPct)}%`;
+    }
+    energyBarEl.style.width = `${energyPct}%`;
+    energyTextEl.textContent = energyLabel;
+  }
+
+  function applyDamage(amount) {
+    if (invulnTimer > 0) return;
+    health = Math.max(0, health - amount);
+    invulnTimer = 0.8;
+    spawnParticles(player.x + player.width / 2, player.y + player.height / 2, '#ff0055', 14);
+    spawnFloatingText(player.x + player.width / 2, player.y - 10, `-${amount} HP`, '#ff0055');
+    if (health <= 0) {
+      triggerGameOver();
+    }
+  }
+
   function startGame() {
     const mult = DIFFICULTY_MULTIPLIERS[difficulty] || 1;
     currentState = STATE.PLAYING;
     speed = BASE_SPEED * mult;
     score = 0;
     shardCount = 0;
+    health = 100;
+    elapsedTime = 0;
+    level = 1;
+    invulnTimer = 0;
     spawnTimer = 0.8;
     shardTimer = 1.1;
     obstacles = [];
@@ -569,8 +624,7 @@
     enemyTimer = 3.2;
     player.reset();
 
-    scoreEl.textContent = '0';
-    shardsEl.textContent = '0';
+    updateHud();
     showOverlay(null);
   }
 
@@ -631,9 +685,13 @@
     if (currentState !== STATE.PLAYING) return;
 
     const mult = DIFFICULTY_MULTIPLIERS[difficulty] || 1;
+    elapsedTime += dt;
+    level = 1 + Math.floor(elapsedTime / 20);
+    if (invulnTimer > 0) invulnTimer = Math.max(0, invulnTimer - dt);
+
     speed = Math.min(MAX_SPEED * mult, speed + SPEED_ACCEL * mult * dt);
     score += (speed * dt) / 10;
-    scoreEl.textContent = Math.floor(score);
+    updateHud();
 
     player.update(dt);
 
@@ -696,8 +754,10 @@
       };
 
       if (rectsOverlap(hitbox, obsBox)) {
-        triggerGameOver();
-        return;
+        applyDamage(35);
+        obstacles.splice(i, 1);
+        if (currentState !== STATE.PLAYING) return;
+        continue;
       }
 
       if (obs.x + obs.width < -20) {
@@ -739,8 +799,10 @@
       }
 
       if (rectsOverlap(hitbox, enBox)) {
-        triggerGameOver();
-        return;
+        applyDamage(25);
+        enemies.splice(i, 1);
+        if (currentState !== STATE.PLAYING) return;
+        continue;
       }
 
       if (en.x + en.width < -30) {
