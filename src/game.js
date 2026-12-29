@@ -309,6 +309,9 @@
   let obstacles = [];
   let shards = [];
   let particles = [];
+  let checkpoints = [];
+  let checkpointTimer = 6.0;
+  let checkpointIndex = 0;
 
   // Cyber Network Background (glowing nodes + digital particles)
   const NODE_COUNT = 26;
@@ -389,6 +392,17 @@
     });
   }
 
+  function spawnCheckpoint() {
+    checkpointIndex++;
+    checkpoints.push({
+      x: canvas.width + 60,
+      width: 18,
+      id: checkpointIndex,
+      reached: false,
+      pulse: 0,
+    });
+  }
+
   function spawnParticles(x, y, color, count = 10) {
     for (let i = 0; i < count; i++) {
       particles.push({
@@ -432,6 +446,9 @@
     obstacles = [];
     shards = [];
     particles = [];
+    checkpoints = [];
+    checkpointTimer = 6.0;
+    checkpointIndex = 0;
     player.reset();
 
     scoreEl.textContent = '0';
@@ -444,6 +461,9 @@
     obstacles = [];
     shards = [];
     particles = [];
+    checkpoints = [];
+    checkpointTimer = 6.0;
+    checkpointIndex = 0;
     player.reset();
     showOverlay(startScreen);
   }
@@ -496,6 +516,28 @@
     if (shardTimer <= 0) {
       spawnShard();
       shardTimer = 1.2 + Math.random() * 1.4;
+    }
+
+    checkpointTimer -= dt;
+    if (checkpointTimer <= 0) {
+      spawnCheckpoint();
+      checkpointTimer = 6.5;
+    }
+
+    for (let i = checkpoints.length - 1; i >= 0; i--) {
+      const cp = checkpoints[i];
+      cp.x -= speed * dt;
+      cp.pulse += dt * 5;
+
+      if (!cp.reached && player.x + player.width >= cp.x) {
+        cp.reached = true;
+        score += 50;
+        spawnParticles(cp.x + cp.width / 2, GROUND_Y - 56, '#00ffaa', 16);
+      }
+
+      if (cp.x + 80 < -40) {
+        checkpoints.splice(i, 1);
+      }
     }
 
     const hitbox = player.getHitbox();
@@ -623,6 +665,39 @@
       ctx.fillRect(dp.x, dp.y, dp.size, dp.size);
     }
 
+    // Glowing connected digital pathway & lanes below GROUND_Y
+    const laneSpacing = 22;
+    for (let l = 1; l <= 2; l++) {
+      const ly = GROUND_Y + l * laneSpacing;
+      ctx.save();
+      ctx.strokeStyle = l === 1 ? 'rgba(0, 243, 255, 0.35)' : 'rgba(0, 180, 255, 0.22)';
+      ctx.lineWidth = l === 1 ? 1.5 : 1;
+      ctx.setLineDash([28, 20]);
+      ctx.lineDashOffset = gridOffset * (1.2 + l * 0.35);
+      ctx.beginPath();
+      ctx.moveTo(0, ly);
+      ctx.lineTo(canvas.width, ly);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Glowing digital lane nodes along the pathway
+    const nodeSpacing = 110;
+    const nodeShift = (gridOffset * 2.2) % nodeSpacing;
+    for (let x = -nodeShift; x < canvas.width + nodeSpacing; x += nodeSpacing) {
+      const ny = GROUND_Y + laneSpacing;
+      ctx.save();
+      ctx.fillStyle = '#00f3ff';
+      if (glowEnabled) {
+        ctx.shadowColor = '#00f3ff';
+        ctx.shadowBlur = 10;
+      }
+      ctx.beginPath();
+      ctx.arc(x, ny, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
     // Glowing ground horizon line
     ctx.save();
     ctx.strokeStyle = '#00f3ff';
@@ -640,6 +715,44 @@
 
   function render() {
     drawBackground(ctx);
+
+    // Draw Checkpoint Gates along the network pathway
+    for (const cp of checkpoints) {
+      const cpColor = cp.reached ? '#00ffaa' : '#00b7ff';
+      const glowRadius = 10 + Math.sin(cp.pulse) * 4;
+      ctx.save();
+      ctx.strokeStyle = cpColor;
+      ctx.lineWidth = 2.5;
+      if (glowEnabled) {
+        ctx.shadowColor = cpColor;
+        ctx.shadowBlur = glowRadius;
+      }
+
+      // Vertical beacon pillar
+      ctx.beginPath();
+      ctx.moveTo(cp.x, GROUND_Y);
+      ctx.lineTo(cp.x, GROUND_Y - 120);
+      ctx.stroke();
+
+      // Top node diamond / circle
+      ctx.fillStyle = cpColor;
+      ctx.beginPath();
+      ctx.arc(cp.x, GROUND_Y - 120, 6, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Pathway anchor node
+      ctx.beginPath();
+      ctx.arc(cp.x, GROUND_Y + 22, 5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Checkpoint label
+      ctx.shadowBlur = 0;
+      ctx.font = 'bold 11px Segoe UI, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = cpColor;
+      ctx.fillText(`CHK-${cp.id}`, cp.x, GROUND_Y - 132);
+      ctx.restore();
+    }
 
     for (const s of shards) {
       ctx.save();
