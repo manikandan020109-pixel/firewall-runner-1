@@ -7,6 +7,8 @@
   const shardsEl = document.getElementById('shards');
   const highScoreEl = document.getElementById('high-score');
   const finalScoreEl = document.getElementById('final-score-value');
+  const gameoverStatusEl = document.getElementById('gameover-status-value');
+  const gameoverBlockedEl = document.getElementById('gameover-blocked-value');
   const healthBarEl = document.getElementById('health-bar');
   const healthTextEl = document.getElementById('health-text');
   const timerEl = document.getElementById('timer');
@@ -841,6 +843,8 @@
     }
 
     finalScoreEl.textContent = finalScore;
+    if (gameoverStatusEl) gameoverStatusEl.textContent = `FAILED (LVL ${level})`;
+    if (gameoverBlockedEl) gameoverBlockedEl.textContent = blockedCount;
     showOverlay(gameOverScreen);
   }
 

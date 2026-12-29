@@ -143,7 +143,16 @@
           </div>
           <h2 class="victory-title">LEVEL 1 COMPLETE</h2>
           <p class="subtitle">Training objectives cleared! Firewall defenses online.</p>
-          <p class="final-score">FINAL SCORE: <span id="victory-score-value">0</span></p>
+          <div class="info-list">
+            <div class="info-row">
+              <span class="info-label">FINAL SCORE</span>
+              <span id="victory-score-value" class="value">0</span>
+            </div>
+            <div class="info-row">
+              <span class="info-label">LEVEL STATUS</span>
+              <span id="victory-status-value" class="info-desc" style="color: #00ffaa; font-weight: 700;">CLEARED</span>
+            </div>
+          </div>
           <div class="menu-buttons row-buttons">
             <button id="next-level-btn" class="btn btn-primary">NEXT LEVEL</button>
             <button id="victory-menu-btn" class="btn btn-secondary">MAIN MENU</button>
@@ -155,9 +164,23 @@
       <div id="game-over-screen" class="overlay">
         <div class="menu-panel modal-panel">
           <h2>CONNECTION TERMINATED</h2>
-          <p class="final-score">SCORE: <span id="final-score-value">0</span></p>
+          <p class="subtitle">Firewall breached by malicious traffic.</p>
+          <div class="info-list">
+            <div class="info-row">
+              <span class="info-label">FINAL SCORE</span>
+              <span id="final-score-value" class="value">0</span>
+            </div>
+            <div class="info-row">
+              <span class="info-label">LEVEL STATUS</span>
+              <span id="gameover-status-value" class="info-desc" style="color: #ff0055; font-weight: 700;">FAILED (LVL 1)</span>
+            </div>
+            <div class="info-row">
+              <span class="info-label">PACKETS BLOCKED</span>
+              <span id="gameover-blocked-value" class="info-desc">0</span>
+            </div>
+          </div>
           <div class="menu-buttons row-buttons">
-            <button id="restart-btn" class="btn btn-primary">RECONNECT</button>
+            <button id="restart-btn" class="btn btn-primary">REPLAY</button>
             <button id="gameover-menu-btn" class="btn btn-secondary">MAIN MENU</button>
           </div>
         </div>
