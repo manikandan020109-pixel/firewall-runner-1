@@ -67,6 +67,10 @@
   let elapsedTime = 0;
   let level = 1;
   let invulnTimer = 0;
+  let trainingMode = false;
+  let trainingMoved = false;
+  let trainingBlocks = 0;
+  let trainingCompleteTimer = 0;
   let highScore = Number(localStorage.getItem('firewallRunnerHighScore') || 0);
   let gridOffset = 0;
   let spawnTimer = 0;
@@ -609,6 +613,10 @@
     elapsedTime = 0;
     level = 1;
     invulnTimer = 0;
+    trainingMode = true;
+    trainingMoved = false;
+    trainingBlocks = 0;
+    trainingCompleteTimer = 0;
     spawnTimer = 0.8;
     shardTimer = 1.1;
     obstacles = [];
@@ -685,9 +693,77 @@
     if (currentState !== STATE.PLAYING) return;
 
     const mult = DIFFICULTY_MULTIPLIERS[difficulty] || 1;
-    elapsedTime += dt;
-    level = 1 + Math.floor(elapsedTime / 20);
     if (invulnTimer > 0) invulnTimer = Math.max(0, invulnTimer - dt);
+
+    // Level 1: Single-screen Training Level (no time pressure)
+    if (trainingMode) {
+      player.update(dt);
+      if (Math.abs(player.vx) > 40) {
+        trainingMoved = true;
+      }
+
+      if (trainingMoved && trainingBlocks < 2 && enemies.length === 0) {
+        enemies.push({
+          type: 'drone',
+          x: canvas.width - 40,
+          y: GROUND_Y - 62,
+          baseY: GROUND_Y - 62,
+          width: 30,
+          height: 30,
+          speedMult: 0.45,
+          phase: 0,
+          color: '#ff1f4b',
+        });
+      }
+
+      const hitbox = player.getHitbox();
+      const shieldCircle = player.shieldActive ? player.getShieldCircle() : null;
+
+      for (let i = enemies.length - 1; i >= 0; i--) {
+        const en = enemies[i];
+        en.phase += dt * 4;
+        en.x -= 150 * dt;
+        en.y = en.baseY + Math.sin(en.phase) * 14;
+
+        const enBox = {
+          x: en.x + 3,
+          y: en.y + 3,
+          width: en.width - 6,
+          height: en.height - 6,
+        };
+
+        if (shieldCircle && circleRectOverlap(shieldCircle, enBox)) {
+          trainingBlocks++;
+          score += 50;
+          spawnParticles(en.x + en.width / 2, en.y + en.height / 2, '#00f3ff', 14);
+          spawnFloatingText(en.x + en.width / 2, en.y - 8, 'BLOCKED! +50', '#00ffaa');
+          enemies.splice(i, 1);
+          continue;
+        }
+
+        if (rectsOverlap(hitbox, enBox) || en.x + en.width < -20) {
+          if (rectsOverlap(hitbox, enBox)) {
+            spawnFloatingText(player.x + 20, player.y - 12, 'TRY [SPACE]!', '#ffb800');
+          }
+          enemies.splice(i, 1);
+        }
+      }
+
+      if (trainingMoved && trainingBlocks >= 2) {
+        trainingCompleteTimer += dt;
+        if (trainingCompleteTimer >= 1.4) {
+          trainingMode = false;
+          level = 2;
+          spawnFloatingText(canvas.width / 2, 110, 'LEVEL 2: MAINFRAME ACTIVE', '#00f3ff');
+        }
+      }
+
+      updateHud();
+      return;
+    }
+
+    elapsedTime += dt;
+    level = 2 + Math.floor(elapsedTime / 20);
 
     speed = Math.min(MAX_SPEED * mult, speed + SPEED_ACCEL * mult * dt);
     score += (speed * dt) / 10;
@@ -1118,6 +1194,30 @@
         ctx.shadowBlur = 10;
       }
       ctx.fillText(ft.text, ft.x, ft.y);
+      ctx.restore();
+    }
+
+    // Level 1 Training Prompt Banner
+    if (currentState === STATE.PLAYING && trainingMode) {
+      let prompt = '';
+      if (!trainingMoved) {
+        prompt = 'LEVEL 1 TRAINING (1/2): Move left & right with [←][→] or [A][D]';
+      } else if (trainingBlocks < 2) {
+        prompt = `LEVEL 1 TRAINING (2/2): Press [SPACE] to block red packets (${trainingBlocks}/2)`;
+      } else {
+        prompt = 'TRAINING COMPLETE! Entering Level 2...';
+      }
+
+      ctx.save();
+      ctx.fillStyle = 'rgba(8, 16, 36, 0.85)';
+      ctx.strokeStyle = '#00f3ff';
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(canvas.width / 2 - 270, 20, 540, 38);
+      ctx.strokeRect(canvas.width / 2 - 270, 20, 540, 38);
+      ctx.font = 'bold 14px Segoe UI, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = trainingBlocks >= 2 ? '#00ffaa' : '#00f3ff';
+      ctx.fillText(prompt, canvas.width / 2, 44);
       ctx.restore();
     }
   }
