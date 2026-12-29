@@ -362,6 +362,9 @@
   let particles = [];
   let checkpoints = [];
   let enemies = [];
+  let floatingTexts = [];
+  let blockedCount = 0;
+  let blockStreak = 0;
   let checkpointTimer = 6.0;
   let checkpointIndex = 0;
   let enemyTimer = 3.2;
@@ -502,6 +505,17 @@
     });
   }
 
+  function spawnFloatingText(x, y, text, color = '#00f3ff') {
+    floatingTexts.push({
+      x,
+      y,
+      text,
+      color,
+      life: 0.9,
+      maxLife: 0.9,
+    });
+  }
+
   function spawnParticles(x, y, color, count = 10) {
     for (let i = 0; i < count; i++) {
       particles.push({
@@ -547,6 +561,9 @@
     particles = [];
     checkpoints = [];
     enemies = [];
+    floatingTexts = [];
+    blockedCount = 0;
+    blockStreak = 0;
     checkpointTimer = 6.0;
     checkpointIndex = 0;
     enemyTimer = 3.2;
@@ -564,6 +581,9 @@
     particles = [];
     checkpoints = [];
     enemies = [];
+    floatingTexts = [];
+    blockedCount = 0;
+    blockStreak = 0;
     checkpointTimer = 6.0;
     checkpointIndex = 0;
     enemyTimer = 3.2;
@@ -596,6 +616,15 @@
       p.life -= dt;
       if (p.life <= 0) {
         particles.splice(i, 1);
+      }
+    }
+
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+      const ft = floatingTexts[i];
+      ft.y -= 42 * dt;
+      ft.life -= dt;
+      if (ft.life <= 0) {
+        floatingTexts.splice(i, 1);
       }
     }
 
@@ -640,8 +669,10 @@
 
       if (!cp.reached && player.x + player.width >= cp.x) {
         cp.reached = true;
-        score += 50;
+        const cpBonus = 50 + cp.id * 10;
+        score += cpBonus;
         spawnParticles(cp.x + cp.width / 2, GROUND_Y - 56, '#00ffaa', 16);
+        spawnFloatingText(cp.x, GROUND_Y - 148, `+${cpBonus} CHK-${cp.id}`, '#00ffaa');
       }
 
       if (cp.x + 80 < -40) {
@@ -696,8 +727,13 @@
 
       // Check Firewall Shield dome first so packets shatter cleanly on contact with the shield edge
       if (shieldCircle && circleRectOverlap(shieldCircle, enBox)) {
-        score += 40;
+        blockedCount++;
+        blockStreak++;
+        const blockReward = 40 + Math.min(blockStreak - 1, 5) * 15;
+        score += blockReward;
         spawnParticles(en.x + en.width / 2, en.y + en.height / 2, '#00f3ff', 14);
+        const label = blockStreak > 1 ? `+${blockReward} BLOCK x${blockStreak}` : `+${blockReward} BLOCK`;
+        spawnFloatingText(en.x + en.width / 2, en.y - 6, label, '#00f3ff');
         enemies.splice(i, 1);
         continue;
       }
@@ -1005,6 +1041,21 @@
       ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
       ctx.fillStyle = p.color;
       ctx.fillRect(p.x, p.y, p.size, p.size);
+      ctx.restore();
+    }
+
+    // Floating score reward popups
+    for (const ft of floatingTexts) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
+      ctx.font = 'bold 14px Segoe UI, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = ft.color;
+      if (glowEnabled) {
+        ctx.shadowColor = ft.color;
+        ctx.shadowBlur = 10;
+      }
+      ctx.fillText(ft.text, ft.x, ft.y);
       ctx.restore();
     }
   }
