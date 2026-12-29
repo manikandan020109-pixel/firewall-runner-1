@@ -348,3 +348,59 @@ kbd {
 .btn:active {
   transform: translateY(0);
 }
+
+/* Victory / Level Complete Success Animation */
+.victory-panel {
+  border-color: rgba(0, 255, 170, 0.55);
+  box-shadow:
+    0 0 36px rgba(0, 255, 170, 0.2),
+    inset 0 0 24px rgba(0, 255, 170, 0.06);
+  animation: victoryPop 0.45s cubic-bezier(0.18, 0.89, 0.32, 1.28) both;
+}
+
+.victory-title {
+  color: #00ffaa !important;
+  text-shadow: 0 0 18px rgba(0, 255, 170, 0.65) !important;
+}
+
+.success-ring {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 3px solid #00ffaa;
+  background: rgba(0, 255, 170, 0.12);
+  box-shadow: 0 0 22px rgba(0, 255, 170, 0.5);
+  animation: ringPulse 1.6s ease-in-out infinite;
+}
+
+.success-check {
+  font-size: 2rem;
+  font-weight: 700;
+  color: #00ffaa;
+  text-shadow: 0 0 12px rgba(0, 255, 170, 0.8);
+}
+
+@keyframes victoryPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.84) translateY(12px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes ringPulse {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 0 18px rgba(0, 255, 170, 0.45);
+  }
+  50% {
+    transform: scale(1.08);
+    box-shadow: 0 0 32px rgba(0, 255, 170, 0.85);
+  }
+}
