@@ -132,8 +132,9 @@
     activateShield() {
       if (!this.shieldActive && this.shieldCooldown <= 0) {
         this.shieldActive = true;
-        this.shieldTimer = 1.6;
-        this.shieldCooldown = 3.0;
+        // Shorter reaction window in Level 2+
+        this.shieldTimer = level >= 2 ? 1.15 : 1.6;
+        this.shieldCooldown = level >= 2 ? 2.6 : 3.0;
         spawnParticles(this.x + this.width / 2, this.y + this.height / 2, '#00f3ff', 10);
       }
     },
@@ -514,6 +515,7 @@
   function spawnEnemy() {
     const types = ['drone', 'crawler', 'seeker'];
     const type = types[Math.floor(Math.random() * types.length)];
+    const levelBoost = level >= 2 ? 1.28 : 1;
 
     if (type === 'drone') {
       const baseY = GROUND_Y - (85 + Math.random() * 90);
@@ -524,7 +526,7 @@
         baseY,
         width: 30,
         height: 30,
-        speedMult: 1.15,
+        speedMult: 1.15 * levelBoost,
         phase: Math.random() * Math.PI * 2,
         color: '#ff1f4b',
       });
@@ -536,12 +538,11 @@
         baseY: GROUND_Y - 32,
         width: 34,
         height: 32,
-        speedMult: 1.35,
+        speedMult: 1.35 * levelBoost,
         phase: Math.random() * Math.PI * 2,
         color: '#ff003c',
       });
     } else {
-      // Seeker: subtly tracks player Y
       const startY = GROUND_Y - 110;
       enemies.push({
         type,
@@ -550,7 +551,7 @@
         baseY: startY,
         width: 28,
         height: 24,
-        speedMult: 1.05,
+        speedMult: 1.05 * levelBoost,
         phase: Math.random() * Math.PI * 2,
         color: '#ff3366',
       });
@@ -836,9 +837,12 @@
     spawnTimer -= dt;
     if (spawnTimer <= 0) {
       spawnObstacle();
-      const baseGap = level === 2 ? 0.95 : 1.35;
-      const minGap = Math.max(0.42, baseGap - (speed - BASE_SPEED) / 900);
-      spawnTimer = minGap + Math.random() * (level === 2 ? 0.48 : 0.7);
+      if (level >= 2 && Math.random() < 0.35) {
+        spawnObstacle();
+      }
+      const baseGap = level === 2 ? 0.72 : 1.35;
+      const minGap = Math.max(0.36, baseGap - (speed - BASE_SPEED) / 900);
+      spawnTimer = minGap + Math.random() * (level === 2 ? 0.35 : 0.7);
     }
 
     shardTimer -= dt;
@@ -856,12 +860,11 @@
     enemyTimer -= dt;
     if (enemyTimer <= 0) {
       spawnEnemy();
-      // Level 2+ spawns an additional malicious packet in waves
-      if (level >= 2 && Math.random() < 0.55) {
+      if (level >= 2 && Math.random() < 0.7) {
         spawnEnemy();
       }
-      const enemyGap = level === 2 ? 2.4 : 3.8;
-      enemyTimer = Math.max(1.2, enemyGap - (speed - BASE_SPEED) / 500) + Math.random() * 0.8;
+      const enemyGap = level === 2 ? 1.8 : 3.8;
+      enemyTimer = Math.max(0.95, enemyGap - (speed - BASE_SPEED) / 500) + Math.random() * 0.55;
     }
 
     for (let i = checkpoints.length - 1; i >= 0; i--) {
