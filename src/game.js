@@ -92,6 +92,9 @@
     maxMoveSpeed: 340,
     jumpsLeft: 2,
     isSliding: false,
+    shieldActive: false,
+    shieldTimer: 0,
+    shieldCooldown: 0,
     runCycle: 0,
     trail: [],
     color: '#00f3ff',
@@ -104,8 +107,20 @@
       this.vy = 0;
       this.jumpsLeft = 2;
       this.isSliding = false;
+      this.shieldActive = false;
+      this.shieldTimer = 0;
+      this.shieldCooldown = 0;
       this.runCycle = 0;
       this.trail = [];
+    },
+
+    activateShield() {
+      if (!this.shieldActive && this.shieldCooldown <= 0) {
+        this.shieldActive = true;
+        this.shieldTimer = 1.6;
+        this.shieldCooldown = 3.0;
+        spawnParticles(this.x + this.width / 2, this.y + this.height / 2, '#00f3ff', 10);
+      }
     },
 
     // Forgiving inner collision boundary
@@ -183,6 +198,16 @@
         this.runCycle += dt * (speed / 32);
       } else {
         this.runCycle += dt * 4;
+      }
+
+      if (this.shieldActive) {
+        this.shieldTimer -= dt;
+        if (this.shieldTimer <= 0) {
+          this.shieldActive = false;
+          this.shieldTimer = 0;
+        }
+      } else if (this.shieldCooldown > 0) {
+        this.shieldCooldown = Math.max(0, this.shieldCooldown - dt);
       }
 
       // Smooth glowing trail behind the runner
@@ -299,6 +324,23 @@
         // Glowing visor
         ctx.fillStyle = '#00f3ff';
         ctx.fillRect(cx + 3, this.y + 7, 9, 4.5);
+      }
+
+      // Firewall Shield Dome
+      if (this.shieldActive) {
+        const shieldY = this.y + this.height / 2;
+        const radius = this.isSliding ? 28 : 38;
+        ctx.beginPath();
+        ctx.arc(cx, shieldY, radius, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(0, 243, 255, 0.14)';
+        ctx.fill();
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = '#00f3ff';
+        if (glowEnabled) {
+          ctx.shadowColor = '#00f3ff';
+          ctx.shadowBlur = 18;
+        }
+        ctx.stroke();
       }
 
       ctx.restore();
@@ -628,6 +670,13 @@
       }
 
       if (rectsOverlap(hitbox, en)) {
+        if (player.shieldActive) {
+          // Block & shatter the malicious packet!
+          score += 40;
+          spawnParticles(en.x + en.width / 2, en.y + en.height / 2, '#00f3ff', 14);
+          enemies.splice(i, 1);
+          continue;
+        }
         triggerGameOver();
         return;
       }
@@ -951,7 +1000,15 @@
       keys.left = true;
     } else if (e.code === 'ArrowRight' || e.code === 'KeyD') {
       keys.right = true;
-    } else if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+    } else if (e.code === 'Space') {
+      if (currentState === STATE.PLAYING) {
+        e.preventDefault();
+        player.activateShield();
+      } else if (currentState === STATE.GAME_OVER) {
+        e.preventDefault();
+        startGame();
+      }
+    } else if (e.code === 'ArrowUp' || e.code === 'KeyW') {
       if (currentState === STATE.PLAYING) {
         e.preventDefault();
         player.jump();
