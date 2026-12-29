@@ -65,6 +65,7 @@
   let shardCount = 0;
   let health = 100;
   let elapsedTime = 0;
+  let level2TimeLeft = 45;
   let level = 1;
   let invulnTimer = 0;
   let trainingMode = false;
@@ -572,7 +573,7 @@
   function updateHud() {
     scoreEl.textContent = Math.floor(score);
     shardsEl.textContent = shardCount;
-    timerEl.textContent = formatTime(elapsedTime);
+    timerEl.textContent = level === 2 ? formatTime(Math.max(0, level2TimeLeft)) : formatTime(elapsedTime);
     levelEl.textContent = level;
 
     const clampedHealth = Math.max(0, Math.min(100, Math.round(health)));
@@ -763,9 +764,22 @@
     }
 
     elapsedTime += dt;
-    level = 2 + Math.floor(elapsedTime / 20);
+    if (level === 2) {
+      level2TimeLeft -= dt;
+      if (level2TimeLeft <= 0) {
+        level2TimeLeft = 0;
+        triggerGameOver();
+        return;
+      }
+      if (elapsedTime >= 45) {
+        level = 3 + Math.floor((elapsedTime - 45) / 20);
+      }
+    } else if (level >= 3) {
+      level = 3 + Math.floor((elapsedTime - 45) / 20);
+    }
 
-    speed = Math.min(MAX_SPEED * mult, speed + SPEED_ACCEL * mult * dt);
+    const levelSpeedBoost = level >= 2 ? 1.18 : 1;
+    speed = Math.min(MAX_SPEED * mult * levelSpeedBoost, speed + SPEED_ACCEL * mult * levelSpeedBoost * dt);
     score += (speed * dt) / 10;
     updateHud();
 
@@ -774,8 +788,9 @@
     spawnTimer -= dt;
     if (spawnTimer <= 0) {
       spawnObstacle();
-      const minGap = Math.max(0.5, 1.35 - (speed - BASE_SPEED) / 900);
-      spawnTimer = minGap + Math.random() * 0.7;
+      const baseGap = level === 2 ? 0.95 : 1.35;
+      const minGap = Math.max(0.42, baseGap - (speed - BASE_SPEED) / 900);
+      spawnTimer = minGap + Math.random() * (level === 2 ? 0.48 : 0.7);
     }
 
     shardTimer -= dt;
@@ -793,7 +808,12 @@
     enemyTimer -= dt;
     if (enemyTimer <= 0) {
       spawnEnemy();
-      enemyTimer = Math.max(1.8, 3.8 - (speed - BASE_SPEED) / 500) + Math.random() * 1.1;
+      // Level 2+ spawns an additional malicious packet in waves
+      if (level >= 2 && Math.random() < 0.55) {
+        spawnEnemy();
+      }
+      const enemyGap = level === 2 ? 2.4 : 3.8;
+      enemyTimer = Math.max(1.2, enemyGap - (speed - BASE_SPEED) / 500) + Math.random() * 0.8;
     }
 
     for (let i = checkpoints.length - 1; i >= 0; i--) {
@@ -1283,6 +1303,20 @@
   reconnectMenuBtn.addEventListener('click', returnToMenu);
   restartBtn.addEventListener('click', startGame);
   gameoverMenuBtn.addEventListener('click', returnToMenu);
+  nextLevelBtn.addEventListener('click', () => {
+    trainingMode = false;
+    level = 2;
+    elapsedTime = 0;
+    level2TimeLeft = 45;
+    checkpoints = [];
+    enemies = [];
+    obstacles = [];
+    shards = [];
+    speed = BASE_SPEED * (DIFFICULTY_MULTIPLIERS[difficulty] || 1) * 1.18;
+    currentState = STATE.PLAYING;
+    showOverlay(null);
+  });
+  victoryMenuBtn.addEventListener('click', returnToMenu);
 
   // Settings Listeners
   difficultySelect.addEventListener('change', (e) => {
