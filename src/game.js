@@ -19,6 +19,10 @@
   const instructionsScreen = document.getElementById('instructions-screen');
   const settingsScreen = document.getElementById('settings-screen');
   const exitScreen = document.getElementById('exit-screen');
+  const victoryScreen = document.getElementById('victory-screen');
+  const victoryScoreEl = document.getElementById('victory-score-value');
+  const nextLevelBtn = document.getElementById('next-level-btn');
+  const victoryMenuBtn = document.getElementById('victory-menu-btn');
   const gameOverScreen = document.getElementById('game-over-screen');
 
   // Menu Buttons
@@ -70,6 +74,8 @@
   let trainingMode = false;
   let trainingMoved = false;
   let trainingBlocks = 0;
+  let trainingTargetBlocks = 3;
+  let trainingCheckpointReached = false;
   let trainingCompleteTimer = 0;
   let highScore = Number(localStorage.getItem('firewallRunnerHighScore') || 0);
   let gridOffset = 0;
@@ -81,7 +87,7 @@
   highScoreEl.textContent = Math.floor(highScore);
 
   function showOverlay(overlay) {
-    [startScreen, instructionsScreen, settingsScreen, exitScreen, gameOverScreen].forEach((el) => {
+    [startScreen, instructionsScreen, settingsScreen, exitScreen, victoryScreen, gameOverScreen].forEach((el) => {
       el.classList.remove('active');
     });
     if (overlay) overlay.classList.add('active');
@@ -616,6 +622,7 @@
     trainingMode = true;
     trainingMoved = false;
     trainingBlocks = 0;
+    trainingCheckpointReached = false;
     trainingCompleteTimer = 0;
     spawnTimer = 0.8;
     shardTimer = 1.1;
@@ -702,7 +709,7 @@
         trainingMoved = true;
       }
 
-      if (trainingMoved && trainingBlocks < 2 && enemies.length === 0) {
+      if (trainingMoved && trainingBlocks < trainingTargetBlocks && enemies.length === 0) {
         enemies.push({
           type: 'drone',
           x: canvas.width - 40,
@@ -714,6 +721,29 @@
           phase: 0,
           color: '#ff1f4b',
         });
+      }
+
+      // Spawn the Level 1 Checkpoint Gate once the player hits the block target
+      if (trainingBlocks >= trainingTargetBlocks && !trainingCheckpointReached && checkpoints.length === 0) {
+        checkpoints.push({
+          x: canvas.width - 120,
+          width: 18,
+          id: 1,
+          reached: false,
+          pulse: 0,
+        });
+      }
+
+      for (let i = checkpoints.length - 1; i >= 0; i--) {
+        const cp = checkpoints[i];
+        cp.pulse += dt * 5;
+        if (!cp.reached && player.x + player.width >= cp.x) {
+          cp.reached = true;
+          trainingCheckpointReached = true;
+          score += 100;
+          spawnParticles(cp.x, GROUND_Y - 60, '#00ffaa', 18);
+          spawnFloatingText(cp.x, GROUND_Y - 140, 'CHECKPOINT REACHED! +100', '#00ffaa');
+        }
       }
 
       const hitbox = player.getHitbox();
@@ -749,12 +779,14 @@
         }
       }
 
-      if (trainingMoved && trainingBlocks >= 2) {
+      if (trainingMoved && trainingBlocks >= trainingTargetBlocks && trainingCheckpointReached) {
         trainingCompleteTimer += dt;
-        if (trainingCompleteTimer >= 1.4) {
+        if (trainingCompleteTimer >= 0.8) {
+          currentState = STATE.MENU;
           trainingMode = false;
-          level = 2;
-          spawnFloatingText(canvas.width / 2, 110, 'LEVEL 2: MAINFRAME ACTIVE', '#00f3ff');
+          victoryScoreEl.textContent = Math.floor(score);
+          showOverlay(victoryScreen);
+          return;
         }
       }
 
@@ -1201,11 +1233,13 @@
     if (currentState === STATE.PLAYING && trainingMode) {
       let prompt = '';
       if (!trainingMoved) {
-        prompt = 'LEVEL 1 TRAINING (1/2): Move left & right with [←][→] or [A][D]';
-      } else if (trainingBlocks < 2) {
-        prompt = `LEVEL 1 TRAINING (2/2): Press [SPACE] to block red packets (${trainingBlocks}/2)`;
+        prompt = 'OBJECTIVE 1/3: Move left & right with [←][→] or [A][D]';
+      } else if (trainingBlocks < trainingTargetBlocks) {
+        prompt = `OBJECTIVE 2/3: Block red packets with [SPACE] (${trainingBlocks}/${trainingTargetBlocks})`;
+      } else if (!trainingCheckpointReached) {
+        prompt = 'OBJECTIVE 3/3: Move right to reach Checkpoint CHK-1!';
       } else {
-        prompt = 'TRAINING COMPLETE! Entering Level 2...';
+        prompt = 'VICTORY! All Level 1 objectives complete!';
       }
 
       ctx.save();
@@ -1283,6 +1317,18 @@
   reconnectMenuBtn.addEventListener('click', returnToMenu);
   restartBtn.addEventListener('click', startGame);
   gameoverMenuBtn.addEventListener('click', returnToMenu);
+  nextLevelBtn.addEventListener('click', () => {
+    trainingMode = false;
+    level = 2;
+    elapsedTime = 0;
+    checkpoints = [];
+    enemies = [];
+    obstacles = [];
+    shards = [];
+    currentState = STATE.PLAYING;
+    showOverlay(null);
+  });
+  victoryMenuBtn.addEventListener('click', returnToMenu);
 
   // Settings Listeners
   difficultySelect.addEventListener('change', (e) => {
