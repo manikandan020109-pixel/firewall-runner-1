@@ -404,3 +404,81 @@ kbd {
     box-shadow: 0 0 32px rgba(0, 255, 170, 0.85);
   }
 }
+
+/* Action Bar & Responsive Mobile Touch Controls */
+.action-bar {
+  width: 100%;
+  max-width: 900px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.touch-controls {
+  width: 100%;
+  max-width: 900px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+
+.touch-group {
+  display: flex;
+  gap: 8px;
+}
+
+.touch-btn {
+  min-width: 56px;
+  height: 44px;
+  padding: 0 14px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--neon-cyan);
+  background: rgba(12, 17, 34, 0.9);
+  border: 1px solid rgba(0, 243, 255, 0.45);
+  border-radius: 8px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.touch-btn:active {
+  background: rgba(0, 243, 255, 0.25);
+  transform: scale(0.96);
+}
+
+.touch-shield {
+  color: #00ffaa;
+  border-color: rgba(0, 255, 170, 0.55);
+}
+
+@media (max-width: 640px) {
+  .game-container {
+    padding: 10px;
+    gap: 10px;
+  }
+
+  .hud {
+    padding: 8px 10px;
+    gap: 6px 10px;
+  }
+
+  .bar-track {
+    width: 72px;
+  }
+
+  .menu-panel {
+    padding: 16px 18px;
+  }
+
+  .touch-btn {
+    min-width: 48px;
+    height: 42px;
+    padding: 0 10px;
+    font-size: 0.74rem;
+  }
+}

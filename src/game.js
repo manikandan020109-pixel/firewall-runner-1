@@ -57,6 +57,7 @@
   const STATE = {
     MENU: 'MENU',
     PLAYING: 'PLAYING',
+    PAUSED: 'PAUSED',
     GAME_OVER: 'GAME_OVER',
   };
 
@@ -86,8 +87,8 @@
   highScoreEl.textContent = Math.floor(highScore);
 
   function showOverlay(overlay) {
-    [startScreen, instructionsScreen, settingsScreen, exitScreen, gameOverScreen].forEach((el) => {
-      el.classList.remove('active');
+    [startScreen, instructionsScreen, settingsScreen, exitScreen, pauseScreen, victoryScreen, gameOverScreen].forEach((el) => {
+      if (el) el.classList.remove('active');
     });
     if (overlay) overlay.classList.add('active');
   }
@@ -1615,6 +1616,67 @@
     showOverlay(null);
   });
   victoryMenuBtn.addEventListener('click', returnToMenu);
+
+  // Pause / Resume / Restart / Menu & Mobile Touch Controls
+  const pauseScreen = document.getElementById('pause-screen');
+  const victoryScreen = document.getElementById('victory-screen');
+  const pauseBtn = document.getElementById('pause-btn');
+  const resumeBtn = document.getElementById('resume-btn');
+  const pauseRestartBtn = document.getElementById('pause-restart-btn');
+  const pauseMenuBtn = document.getElementById('pause-menu-btn');
+  const quickRestartBtn = document.getElementById('quick-restart-btn');
+  const quickMenuBtn = document.getElementById('quick-menu-btn');
+  const touchLeftBtn = document.getElementById('touch-left');
+  const touchRightBtn = document.getElementById('touch-right');
+  const touchJumpBtn = document.getElementById('touch-jump');
+  const touchSlideBtn = document.getElementById('touch-slide');
+  const touchShieldBtn = document.getElementById('touch-shield');
+
+  function togglePause() {
+    if (currentState === STATE.PLAYING) {
+      currentState = STATE.PAUSED;
+      CyberAudio.stopMusic();
+      showOverlay(pauseScreen);
+    } else if (currentState === STATE.PAUSED) {
+      currentState = STATE.PLAYING;
+      CyberAudio.startMusic();
+      showOverlay(null);
+    }
+  }
+
+  if (pauseBtn) pauseBtn.addEventListener('click', togglePause);
+  if (resumeBtn) resumeBtn.addEventListener('click', togglePause);
+  if (pauseRestartBtn) pauseRestartBtn.addEventListener('click', startGame);
+  if (pauseMenuBtn) pauseMenuBtn.addEventListener('click', returnToMenu);
+  if (quickRestartBtn) quickRestartBtn.addEventListener('click', startGame);
+  if (quickMenuBtn) quickMenuBtn.addEventListener('click', returnToMenu);
+
+  function bindHoldButton(btn, onDown, onUp) {
+    if (!btn) return;
+    btn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      onDown();
+    });
+    btn.addEventListener('pointerup', onUp);
+    btn.addEventListener('pointerleave', onUp);
+    btn.addEventListener('pointercancel', onUp);
+  }
+
+  bindHoldButton(touchLeftBtn, () => { keys.left = true; }, () => { keys.left = false; });
+  bindHoldButton(touchRightBtn, () => { keys.right = true; }, () => { keys.right = false; });
+  bindHoldButton(touchSlideBtn, () => { if (currentState === STATE.PLAYING) player.slide(true); }, () => { player.slide(false); });
+  if (touchJumpBtn) {
+    touchJumpBtn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      if (currentState === STATE.PLAYING) player.jump();
+    });
+  }
+  if (touchShieldBtn) {
+    touchShieldBtn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      if (currentState === STATE.PLAYING) player.activateShield();
+    });
+  }
 
   // Settings Listeners
   difficultySelect.addEventListener('change', (e) => {

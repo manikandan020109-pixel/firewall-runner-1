@@ -185,6 +185,38 @@
           </div>
         </div>
       </div>
+
+      <!-- Pause Overlay -->
+      <div id="pause-screen" class="overlay">
+        <div class="menu-panel modal-panel">
+          <h2>SYSTEM PAUSED</h2>
+          <p class="subtitle">Firewall link on standby.</p>
+          <div class="menu-buttons">
+            <button id="resume-btn" class="btn btn-primary">RESUME</button>
+            <button id="pause-restart-btn" class="btn btn-secondary">RESTART</button>
+            <button id="pause-menu-btn" class="btn btn-danger">MAIN MENU</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Quick Action & Mobile Touch Controls -->
+    <div class="action-bar" aria-label="Game Controls">
+      <button id="pause-btn" type="button" class="btn btn-small btn-secondary">PAUSE</button>
+      <button id="quick-restart-btn" type="button" class="btn btn-small btn-secondary">RESTART</button>
+      <button id="quick-menu-btn" type="button" class="btn btn-small btn-danger">MENU</button>
+    </div>
+
+    <div class="touch-controls" aria-label="Mobile Touch Controls">
+      <div class="touch-group">
+        <button id="touch-left" type="button" class="touch-btn">◀</button>
+        <button id="touch-right" type="button" class="touch-btn">▶</button>
+      </div>
+      <div class="touch-group">
+        <button id="touch-jump" type="button" class="touch-btn">JUMP</button>
+        <button id="touch-slide" type="button" class="touch-btn">SLIDE</button>
+        <button id="touch-shield" type="button" class="touch-btn touch-shield">SHIELD</button>
+      </div>
     </div>
   </div>
 
