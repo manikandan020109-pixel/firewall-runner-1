@@ -310,8 +310,10 @@
   let shards = [];
   let particles = [];
   let checkpoints = [];
+  let enemies = [];
   let checkpointTimer = 6.0;
   let checkpointIndex = 0;
+  let enemyTimer = 3.2;
 
   // Cyber Network Background (glowing nodes + digital particles)
   const NODE_COUNT = 26;
@@ -392,6 +394,52 @@
     });
   }
 
+  function spawnEnemy() {
+    const types = ['drone', 'crawler', 'seeker'];
+    const type = types[Math.floor(Math.random() * types.length)];
+
+    if (type === 'drone') {
+      const baseY = GROUND_Y - (85 + Math.random() * 90);
+      enemies.push({
+        type,
+        x: canvas.width + 50,
+        y: baseY,
+        baseY,
+        width: 30,
+        height: 30,
+        speedMult: 1.15,
+        phase: Math.random() * Math.PI * 2,
+        color: '#ff1f4b',
+      });
+    } else if (type === 'crawler') {
+      enemies.push({
+        type,
+        x: canvas.width + 50,
+        y: GROUND_Y - 32,
+        baseY: GROUND_Y - 32,
+        width: 34,
+        height: 32,
+        speedMult: 1.35,
+        phase: Math.random() * Math.PI * 2,
+        color: '#ff003c',
+      });
+    } else {
+      // Seeker: subtly tracks player Y
+      const startY = GROUND_Y - 110;
+      enemies.push({
+        type,
+        x: canvas.width + 50,
+        y: startY,
+        baseY: startY,
+        width: 28,
+        height: 24,
+        speedMult: 1.05,
+        phase: Math.random() * Math.PI * 2,
+        color: '#ff3366',
+      });
+    }
+  }
+
   function spawnCheckpoint() {
     checkpointIndex++;
     checkpoints.push({
@@ -447,8 +495,10 @@
     shards = [];
     particles = [];
     checkpoints = [];
+    enemies = [];
     checkpointTimer = 6.0;
     checkpointIndex = 0;
+    enemyTimer = 3.2;
     player.reset();
 
     scoreEl.textContent = '0';
@@ -462,8 +512,10 @@
     shards = [];
     particles = [];
     checkpoints = [];
+    enemies = [];
     checkpointTimer = 6.0;
     checkpointIndex = 0;
+    enemyTimer = 3.2;
     player.reset();
     showOverlay(startScreen);
   }
@@ -524,6 +576,12 @@
       checkpointTimer = 6.5;
     }
 
+    enemyTimer -= dt;
+    if (enemyTimer <= 0) {
+      spawnEnemy();
+      enemyTimer = Math.max(1.8, 3.8 - (speed - BASE_SPEED) / 500) + Math.random() * 1.1;
+    }
+
     for (let i = checkpoints.length - 1; i >= 0; i--) {
       const cp = checkpoints[i];
       cp.x -= speed * dt;
@@ -553,6 +611,29 @@
 
       if (obs.x + obs.width < -20) {
         obstacles.splice(i, 1);
+      }
+    }
+
+    // Update Malicious Packet Enemies
+    for (let i = enemies.length - 1; i >= 0; i--) {
+      const en = enemies[i];
+      en.phase += dt * 6;
+      en.x -= speed * en.speedMult * dt;
+
+      if (en.type === 'drone') {
+        en.y = en.baseY + Math.sin(en.phase) * 38;
+      } else if (en.type === 'seeker') {
+        const targetY = Math.min(GROUND_Y - en.height - 6, Math.max(24, player.y + 8));
+        en.y += (targetY - en.y) * Math.min(1, dt * 1.8);
+      }
+
+      if (rectsOverlap(hitbox, en)) {
+        triggerGameOver();
+        return;
+      }
+
+      if (en.x + en.width < -30) {
+        enemies.splice(i, 1);
       }
     }
 
@@ -775,6 +856,68 @@
         ctx.shadowBlur = 14;
       }
       ctx.fillRect(obs.x, obs.y, obs.width, obs.height);
+      ctx.restore();
+    }
+
+    // Draw Red Malicious Packet Enemies
+    for (const en of enemies) {
+      const ecx = en.x + en.width / 2;
+      const ecy = en.y + en.height / 2;
+      ctx.save();
+      if (glowEnabled) {
+        ctx.shadowColor = en.color;
+        ctx.shadowBlur = 14;
+      }
+
+      if (en.type === 'drone') {
+        ctx.translate(ecx, ecy);
+        ctx.rotate(en.phase * 0.45);
+        ctx.fillStyle = '#2a040e';
+        ctx.strokeStyle = en.color;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, -15);
+        ctx.lineTo(15, 0);
+        ctx.lineTo(0, 15);
+        ctx.lineTo(-15, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = en.color;
+        ctx.beginPath();
+        ctx.arc(0, 0, 5 + Math.sin(en.phase * 2) * 1.5, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (en.type === 'crawler') {
+        ctx.fillStyle = '#2a040e';
+        ctx.strokeStyle = en.color;
+        ctx.lineWidth = 2;
+        ctx.fillRect(en.x, en.y, en.width, en.height);
+        ctx.strokeRect(en.x, en.y, en.width, en.height);
+
+        const coreSize = 8 + Math.sin(en.phase * 1.8) * 3;
+        ctx.fillStyle = en.color;
+        ctx.fillRect(ecx - coreSize / 2, ecy - coreSize / 2, coreSize, coreSize);
+
+        const glitchY = en.y + ((en.phase * 12) % en.height);
+        ctx.fillStyle = 'rgba(255, 120, 150, 0.7)';
+        ctx.fillRect(en.x + 2, glitchY, en.width - 4, 2);
+      } else {
+        ctx.fillStyle = en.color;
+        ctx.beginPath();
+        ctx.moveTo(en.x, ecy);
+        ctx.lineTo(en.x + en.width, en.y);
+        ctx.lineTo(en.x + en.width - 7, ecy);
+        ctx.lineTo(en.x + en.width, en.y + en.height);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#ffccd9';
+        ctx.beginPath();
+        ctx.arc(en.x + 12, ecy, 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
       ctx.restore();
     }
 
