@@ -73,17 +73,19 @@
     if (overlay) overlay.classList.add('active');
   }
 
-  // Player
+  // Player — Futuristic Cyber Security Runner
   const player = {
     x: 110,
-    y: GROUND_Y - 48,
+    y: GROUND_Y - 56,
     width: 34,
-    height: 48,
-    normalHeight: 48,
-    slideHeight: 24,
+    height: 56,
+    normalHeight: 56,
+    slideHeight: 28,
     vy: 0,
     jumpsLeft: 2,
     isSliding: false,
+    runCycle: 0,
+    trail: [],
     color: '#00f3ff',
 
     reset() {
@@ -92,6 +94,21 @@
       this.vy = 0;
       this.jumpsLeft = 2;
       this.isSliding = false;
+      this.runCycle = 0;
+      this.trail = [];
+    },
+
+    // Forgiving inner collision boundary
+    getHitbox() {
+      const padX = 6;
+      const padTop = this.isSliding ? 4 : 6;
+      const padBottom = 2;
+      return {
+        x: this.x + padX,
+        y: this.y + padTop,
+        width: this.width - padX * 2,
+        height: this.height - padTop - padBottom,
+      };
     },
 
     jump() {
@@ -129,20 +146,127 @@
         this.y = GROUND_Y - this.height;
         this.vy = 0;
         this.jumpsLeft = 2;
+        this.runCycle += dt * (speed / 32);
+      } else {
+        this.runCycle += dt * 4;
+      }
+
+      // Smooth glowing trail behind the runner
+      this.trail.unshift({
+        x: this.x + 8,
+        y: this.y + (this.isSliding ? 10 : 18),
+      });
+      if (this.trail.length > 8) this.trail.pop();
+      for (const pt of this.trail) {
+        pt.x -= speed * dt * 0.65;
       }
     },
 
     draw(ctx) {
+      const cx = this.x + this.width / 2;
+      const bottomY = this.y + this.height;
+      const onGround = bottomY >= GROUND_Y - 2;
+      const stride = Math.sin(this.runCycle);
+
       ctx.save();
+
+      // Cyber scarf / energy ribbon trail
+      if (this.trail.length > 1) {
+        ctx.beginPath();
+        ctx.moveTo(cx - 4, this.y + (this.isSliding ? 10 : 18));
+        for (const pt of this.trail) {
+          ctx.lineTo(pt.x, pt.y);
+        }
+        ctx.strokeStyle = 'rgba(0, 243, 255, 0.5)';
+        ctx.lineWidth = 4;
+        ctx.lineCap = 'round';
+        if (glowEnabled) {
+          ctx.shadowColor = '#00f3ff';
+          ctx.shadowBlur = 10;
+        }
+        ctx.stroke();
+      }
+
       if (glowEnabled) {
         ctx.shadowColor = this.color;
-        ctx.shadowBlur = 14;
+        ctx.shadowBlur = 12;
       }
-      ctx.fillStyle = this.color;
-      ctx.fillRect(this.x, this.y, this.width, this.height);
 
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(this.x + 6, this.y + 6, this.width - 12, this.height - 12);
+      if (this.isSliding) {
+        // Low-profile cyber slide pose
+        ctx.fillStyle = '#0a192f';
+        ctx.strokeStyle = this.color;
+        ctx.lineWidth = 2;
+        ctx.fillRect(this.x + 2, this.y + 8, this.width - 2, 16);
+        ctx.strokeRect(this.x + 2, this.y + 8, this.width - 2, 16);
+
+        // Helmet & visor
+        ctx.fillStyle = '#102a43';
+        ctx.beginPath();
+        ctx.arc(this.x + 12, this.y + 10, 9, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = this.color;
+        ctx.fillRect(this.x + 13, this.y + 7, 9, 4);
+      } else {
+        // Legs (animated running stride or airborne tuck)
+        const legSwing = onGround ? stride * 10 : 7;
+        ctx.strokeStyle = '#7dd3fc';
+        ctx.lineWidth = 5;
+        ctx.lineCap = 'round';
+
+        // Back leg
+        ctx.beginPath();
+        ctx.moveTo(cx, this.y + 34);
+        ctx.lineTo(cx - legSwing, bottomY - 2);
+        ctx.stroke();
+
+        // Front leg
+        ctx.beginPath();
+        ctx.moveTo(cx, this.y + 34);
+        ctx.lineTo(cx + legSwing, bottomY - 2);
+        ctx.stroke();
+
+        // Armored torso (leaning forward slightly)
+        ctx.fillStyle = '#0a192f';
+        ctx.strokeStyle = this.color;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(cx - 8, this.y + 18);
+        ctx.lineTo(cx + 10, this.y + 18);
+        ctx.lineTo(cx + 7, this.y + 37);
+        ctx.lineTo(cx - 9, this.y + 37);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Chest core emblem
+        ctx.fillStyle = this.color;
+        ctx.fillRect(cx - 1, this.y + 23, 6, 8);
+
+        // Front arm swing
+        ctx.strokeStyle = this.color;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(cx + 2, this.y + 21);
+        ctx.lineTo(cx + 2 - legSwing * 0.8, this.y + 33);
+        ctx.stroke();
+
+        // Cyber helmet
+        ctx.fillStyle = '#102a43';
+        ctx.strokeStyle = this.color;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(cx + 2, this.y + 10, 9.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Glowing visor
+        ctx.fillStyle = '#00f3ff';
+        ctx.fillRect(cx + 3, this.y + 7, 9, 4.5);
+      }
+
       ctx.restore();
     },
   };
@@ -340,11 +464,13 @@
       shardTimer = 1.2 + Math.random() * 1.4;
     }
 
+    const hitbox = player.getHitbox();
+
     for (let i = obstacles.length - 1; i >= 0; i--) {
       const obs = obstacles[i];
       obs.x -= speed * dt;
 
-      if (rectsOverlap(player, obs)) {
+      if (rectsOverlap(hitbox, obs)) {
         triggerGameOver();
         return;
       }
@@ -358,7 +484,7 @@
       const s = shards[i];
       s.x -= speed * dt;
 
-      if (circleRectOverlap(s, player)) {
+      if (circleRectOverlap(s, hitbox)) {
         shardCount++;
         score += 25;
         shardsEl.textContent = shardCount;
