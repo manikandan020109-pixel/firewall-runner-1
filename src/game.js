@@ -21,6 +21,9 @@
   const instructionsScreen = document.getElementById('instructions-screen');
   const settingsScreen = document.getElementById('settings-screen');
   const exitScreen = document.getElementById('exit-screen');
+  const pauseScreen = document.getElementById('pause-screen');
+  const victoryScreen = document.getElementById('victory-screen');
+  const victoryScoreEl = document.getElementById('victory-score-value');
   const gameOverScreen = document.getElementById('game-over-screen');
 
   // Menu Buttons
@@ -31,6 +34,8 @@
   const instructionsBackBtn = document.getElementById('instructions-back-btn');
   const settingsBackBtn = document.getElementById('settings-back-btn');
   const reconnectMenuBtn = document.getElementById('reconnect-menu-btn');
+  const nextLevelBtn = document.getElementById('next-level-btn');
+  const victoryMenuBtn = document.getElementById('victory-menu-btn');
   const restartBtn = document.getElementById('restart-btn');
   const gameoverMenuBtn = document.getElementById('gameover-menu-btn');
 
@@ -1618,8 +1623,6 @@
   victoryMenuBtn.addEventListener('click', returnToMenu);
 
   // Pause / Resume / Restart / Menu & Mobile Touch Controls
-  const pauseScreen = document.getElementById('pause-screen');
-  const victoryScreen = document.getElementById('victory-screen');
   const pauseBtn = document.getElementById('pause-btn');
   const resumeBtn = document.getElementById('resume-btn');
   const pauseRestartBtn = document.getElementById('pause-restart-btn');
