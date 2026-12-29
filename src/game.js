@@ -73,6 +73,12 @@
     if (overlay) overlay.classList.add('active');
   }
 
+  // Held movement keys for smooth horizontal control
+  const keys = {
+    left: false,
+    right: false,
+  };
+
   // Player — Futuristic Cyber Security Runner
   const player = {
     x: 110,
@@ -81,7 +87,9 @@
     height: 56,
     normalHeight: 56,
     slideHeight: 28,
+    vx: 0,
     vy: 0,
+    maxMoveSpeed: 340,
     jumpsLeft: 2,
     isSliding: false,
     runCycle: 0,
@@ -89,8 +97,10 @@
     color: '#00f3ff',
 
     reset() {
+      this.x = 110;
       this.height = this.normalHeight;
       this.y = GROUND_Y - this.height;
+      this.vx = 0;
       this.vy = 0;
       this.jumpsLeft = 2;
       this.isSliding = false;
@@ -139,8 +149,32 @@
     },
 
     update(dt) {
+      // Smooth horizontal movement with acceleration / deceleration
+      const inputX = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+      const targetVx = inputX * this.maxMoveSpeed;
+      const smoothing = inputX !== 0 ? 14 : 11;
+      this.vx += (targetVx - this.vx) * Math.min(1, smoothing * dt);
+      this.x += this.vx * dt;
+
+      // Prevent leaving screen horizontally
+      const minX = 12;
+      const maxX = canvas.width - this.width - 12;
+      if (this.x < minX) {
+        this.x = minX;
+        this.vx = 0;
+      } else if (this.x > maxX) {
+        this.x = maxX;
+        this.vx = 0;
+      }
+
       this.vy += GRAVITY * dt;
       this.y += this.vy * dt;
+
+      // Prevent leaving screen vertically
+      if (this.y < 0) {
+        this.y = 0;
+        if (this.vy < 0) this.vy = 0;
+      }
 
       if (this.y + this.height >= GROUND_Y) {
         this.y = GROUND_Y - this.height;
@@ -657,7 +691,11 @@
 
   // Input Handling
   window.addEventListener('keydown', (e) => {
-    if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+      keys.left = true;
+    } else if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+      keys.right = true;
+    } else if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
       if (currentState === STATE.PLAYING) {
         e.preventDefault();
         player.jump();
@@ -674,7 +712,11 @@
   });
 
   window.addEventListener('keyup', (e) => {
-    if (e.code === 'ArrowDown' || e.code === 'KeyS') {
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+      keys.left = false;
+    } else if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+      keys.right = false;
+    } else if (e.code === 'ArrowDown' || e.code === 'KeyS') {
       player.slide(false);
     }
   });
