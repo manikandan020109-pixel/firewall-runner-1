@@ -1,11 +1,13 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Firewall Runner</title>
   <link rel="stylesheet" href="style.css" />
 </head>
+
 <body>
   <div class="game-container">
     <header class="hud">
@@ -26,26 +28,102 @@
     <div class="canvas-wrapper">
       <canvas id="game-canvas" width="900" height="450"></canvas>
 
-      <!-- Start Screen Overlay -->
+      <!-- Main Menu Overlay -->
       <div id="start-screen" class="overlay active">
-        <h1>FIREWALL RUNNER</h1>
-        <p class="subtitle">Infiltrate the mainframe. Dodge security barriers.</p>
-        <div class="controls-hint">
-          <span><kbd>SPACE</kbd> / <kbd>↑</kbd> / <kbd>W</kbd> Jump (x2)</span>
-          <span><kbd>↓</kbd> / <kbd>S</kbd> Slide</span>
-        </div>
-        <button id="start-btn" class="btn">BREACH SYSTEM</button>
-      </div>
+          <div class="menu-panel">
+            <div class="menu-badge">SYS.VER 2.4 // SECURE LINK</div>
+            <h1 class="glitch-title">FIREWALL RUNNER</h1>
+            <p class="subtitle">Infiltrate the mainframe. Dodge security barriers.</p>
 
-      <!-- Game Over Overlay -->
-      <div id="game-over-screen" class="overlay">
-        <h2>CONNECTION TERMINATED</h2>
-        <p class="final-score">SCORE: <span id="final-score-value">0</span></p>
-        <button id="restart-btn" class="btn">RECONNECT</button>
+            <nav class="menu-buttons" aria-label="Main Menu">
+              <button id="start-btn" class="btn btn-primary">PLAY</button>
+              <button id="instructions-btn" class="btn btn-secondary">INSTRUCTIONS</button>
+              <button id="settings-btn" class="btn btn-secondary">SETTINGS</button>
+              <button id="exit-btn" class="btn btn-danger">EXIT</button>
+            </nav>
+          </div>
+        </div>
+
+        <!-- Instructions Overlay -->
+        <div id="instructions-screen" class="overlay">
+          <div class="menu-panel modal-panel">
+            <h2>INSTRUCTIONS</h2>
+            <div class="info-list">
+              <div class="info-row">
+                <span class="info-label">Jump / Double Jump</span>
+                <span class="info-keys"><kbd>SPACE</kbd> <kbd>↑</kbd> <kbd>W</kbd></span>
+              </div>
+              <div class="info-row">
+                <span class="info-label">Slide / Fast-Fall</span>
+                <span class="info-keys"><kbd>↓</kbd> <kbd>S</kbd></span>
+              </div>
+              <div class="info-row">
+                <span class="info-label">Firewall Barrier</span>
+                <span class="info-desc">Jump over red ground barriers.</span>
+              </div>
+              <div class="info-row">
+                <span class="info-label">Laser Gate</span>
+                <span class="info-desc">Slide under overhead laser gates.</span>
+              </div>
+              <div class="info-row">
+                <span class="info-label">Data Shards</span>
+                <span class="info-desc">Collect amber shards for +25 bonus score.</span>
+              </div>
+            </div>
+            <button id="instructions-back-btn" class="btn btn-secondary">BACK TO MENU</button>
+          </div>
+        </div>
+
+        <!-- Settings Overlay -->
+        <div id="settings-screen" class="overlay">
+          <div class="menu-panel modal-panel">
+            <h2>SETTINGS</h2>
+            <div class="settings-list">
+              <label class="setting-row">
+                <span>Difficulty</span>
+                <select id="setting-difficulty" class="cyber-select">
+                  <option value="easy">Easy</option>
+                  <option value="normal" selected>Normal</option>
+                  <option value="hard">Hard</option>
+                </select>
+              </label>
+              <label class="setting-row">
+                <span>Neon Glow Effects</span>
+                <input id="setting-glow" type="checkbox" class="cyber-toggle" checked />
+              </label>
+              <label class="setting-row">
+                <span>Reset High Score</span>
+                <button id="reset-score-btn" type="button" class="btn btn-small btn-danger">RESET</button>
+              </label>
+            </div>
+            <button id="settings-back-btn" class="btn btn-secondary">BACK TO MENU</button>
+          </div>
+        </div>
+
+        <!-- Exit Overlay -->
+        <div id="exit-screen" class="overlay">
+          <div class="menu-panel modal-panel">
+            <h2 class="exit-title">SESSION TERMINATED</h2>
+            <p class="subtitle">Connection safely closed. You may close this tab or reconnect.</p>
+            <button id="reconnect-menu-btn" class="btn btn-primary">RETURN TO MENU</button>
+          </div>
+        </div>
+
+        <!-- Game Over Overlay -->
+        <div id="game-over-screen" class="overlay">
+          <div class="menu-panel modal-panel">
+            <h2>CONNECTION TERMINATED</h2>
+            <p class="final-score">SCORE: <span id="final-score-value">0</span></p>
+            <div class="menu-buttons row-buttons">
+              <button id="restart-btn" class="btn btn-primary">RECONNECT</button>
+              <button id="gameover-menu-btn" class="btn btn-secondary">MAIN MENU</button>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
-  </div>
 
-  <script src="src/game.js"></script>
+    <script src="src/game.js"></script>
 </body>
+
 </html>

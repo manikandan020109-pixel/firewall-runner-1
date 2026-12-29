@@ -7,10 +7,29 @@
   const shardsEl = document.getElementById('shards');
   const highScoreEl = document.getElementById('high-score');
   const finalScoreEl = document.getElementById('final-score-value');
+
+  // Overlays
   const startScreen = document.getElementById('start-screen');
+  const instructionsScreen = document.getElementById('instructions-screen');
+  const settingsScreen = document.getElementById('settings-screen');
+  const exitScreen = document.getElementById('exit-screen');
   const gameOverScreen = document.getElementById('game-over-screen');
+
+  // Menu Buttons
   const startBtn = document.getElementById('start-btn');
+  const instructionsBtn = document.getElementById('instructions-btn');
+  const settingsBtn = document.getElementById('settings-btn');
+  const exitBtn = document.getElementById('exit-btn');
+  const instructionsBackBtn = document.getElementById('instructions-back-btn');
+  const settingsBackBtn = document.getElementById('settings-back-btn');
+  const reconnectMenuBtn = document.getElementById('reconnect-menu-btn');
   const restartBtn = document.getElementById('restart-btn');
+  const gameoverMenuBtn = document.getElementById('gameover-menu-btn');
+
+  // Settings Controls
+  const difficultySelect = document.getElementById('setting-difficulty');
+  const glowToggle = document.getElementById('setting-glow');
+  const resetScoreBtn = document.getElementById('reset-score-btn');
 
   // Game Constants
   const GROUND_Y = canvas.height - 64;
@@ -18,7 +37,13 @@
   const JUMP_FORCE = -740;
   const BASE_SPEED = 380;
   const MAX_SPEED = 860;
-  const SPEED_ACCEL = 12; // per second
+  const SPEED_ACCEL = 12;
+
+  const DIFFICULTY_MULTIPLIERS = {
+    easy: 0.85,
+    normal: 1.0,
+    hard: 1.25,
+  };
 
   // Game State
   const STATE = {
@@ -36,8 +61,17 @@
   let gridOffset = 0;
   let spawnTimer = 0;
   let shardTimer = 0;
+  let glowEnabled = true;
+  let difficulty = 'normal';
 
   highScoreEl.textContent = Math.floor(highScore);
+
+  function showOverlay(overlay) {
+    [startScreen, instructionsScreen, settingsScreen, exitScreen, gameOverScreen].forEach((el) => {
+      el.classList.remove('active');
+    });
+    if (overlay) overlay.classList.add('active');
+  }
 
   // Player
   const player = {
@@ -50,7 +84,6 @@
     vy: 0,
     jumpsLeft: 2,
     isSliding: false,
-    slideTimer: 0,
     color: '#00f3ff',
 
     reset() {
@@ -59,7 +92,6 @@
       this.vy = 0;
       this.jumpsLeft = 2;
       this.isSliding = false;
-      this.slideTimer = 0;
     },
 
     jump() {
@@ -79,7 +111,6 @@
         if (this.y + this.normalHeight >= GROUND_Y - 2) {
           this.y = GROUND_Y - this.slideHeight;
         } else {
-          // Fast-fall if in air
           this.vy = Math.max(this.vy, 550);
         }
       } else if (!active && this.isSliding) {
@@ -103,12 +134,13 @@
 
     draw(ctx) {
       ctx.save();
-      ctx.shadowColor = this.color;
-      ctx.shadowBlur = 14;
+      if (glowEnabled) {
+        ctx.shadowColor = this.color;
+        ctx.shadowBlur = 14;
+      }
       ctx.fillStyle = this.color;
       ctx.fillRect(this.x, this.y, this.width, this.height);
 
-      // Inner core
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(this.x + 6, this.y + 6, this.width - 12, this.height - 12);
       ctx.restore();
@@ -123,7 +155,6 @@
   function spawnObstacle() {
     const isHighGate = Math.random() < 0.35;
     if (isHighGate) {
-      // Overhead laser gate — player must slide under
       obstacles.push({
         x: canvas.width + 40,
         y: GROUND_Y - 96,
@@ -132,7 +163,6 @@
         color: '#ff0055',
       });
     } else {
-      // Ground firewall barrier — player must jump over
       const height = 38 + Math.random() * 34;
       obstacles.push({
         x: canvas.width + 40,
@@ -187,8 +217,9 @@
   }
 
   function startGame() {
+    const mult = DIFFICULTY_MULTIPLIERS[difficulty] || 1;
     currentState = STATE.PLAYING;
-    speed = BASE_SPEED;
+    speed = BASE_SPEED * mult;
     score = 0;
     shardCount = 0;
     spawnTimer = 0.8;
@@ -200,8 +231,16 @@
 
     scoreEl.textContent = '0';
     shardsEl.textContent = '0';
-    startScreen.classList.remove('active');
-    gameOverScreen.classList.remove('active');
+    showOverlay(null);
+  }
+
+  function returnToMenu() {
+    currentState = STATE.MENU;
+    obstacles = [];
+    shards = [];
+    particles = [];
+    player.reset();
+    showOverlay(startScreen);
   }
 
   function triggerGameOver() {
@@ -216,14 +255,12 @@
     }
 
     finalScoreEl.textContent = finalScore;
-    gameOverScreen.classList.add('active');
+    showOverlay(gameOverScreen);
   }
 
   function update(dt) {
-    // Scroll background grid even in menu for visual polish
     gridOffset = (gridOffset + speed * 0.5 * dt) % 40;
 
-    // Update particles
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
       p.x += p.vx * dt;
@@ -236,29 +273,26 @@
 
     if (currentState !== STATE.PLAYING) return;
 
-    // Speed & Score
-    speed = Math.min(MAX_SPEED, speed + SPEED_ACCEL * dt);
+    const mult = DIFFICULTY_MULTIPLIERS[difficulty] || 1;
+    speed = Math.min(MAX_SPEED * mult, speed + SPEED_ACCEL * mult * dt);
     score += (speed * dt) / 10;
     scoreEl.textContent = Math.floor(score);
 
     player.update(dt);
 
-    // Spawn Obstacles
     spawnTimer -= dt;
     if (spawnTimer <= 0) {
       spawnObstacle();
-      const minGap = Math.max(0.55, 1.35 - (speed - BASE_SPEED) / 900);
+      const minGap = Math.max(0.5, 1.35 - (speed - BASE_SPEED) / 900);
       spawnTimer = minGap + Math.random() * 0.7;
     }
 
-    // Spawn Shards
     shardTimer -= dt;
     if (shardTimer <= 0) {
       spawnShard();
       shardTimer = 1.2 + Math.random() * 1.4;
     }
 
-    // Update Obstacles
     for (let i = obstacles.length - 1; i >= 0; i--) {
       const obs = obstacles[i];
       obs.x -= speed * dt;
@@ -273,7 +307,6 @@
       }
     }
 
-    // Update Shards
     for (let i = shards.length - 1; i >= 0; i--) {
       const s = shards[i];
       s.x -= speed * dt;
@@ -297,7 +330,6 @@
     ctx.fillStyle = '#05070e';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    // Perspective / Cyber Grid
     ctx.strokeStyle = 'rgba(0, 243, 255, 0.08)';
     ctx.lineWidth = 1;
 
@@ -315,12 +347,13 @@
       ctx.stroke();
     }
 
-    // Ground Line
     ctx.save();
     ctx.strokeStyle = '#00f3ff';
     ctx.lineWidth = 2;
-    ctx.shadowColor = '#00f3ff';
-    ctx.shadowBlur = 10;
+    if (glowEnabled) {
+      ctx.shadowColor = '#00f3ff';
+      ctx.shadowBlur = 10;
+    }
     ctx.beginPath();
     ctx.moveTo(0, GROUND_Y);
     ctx.lineTo(canvas.width, GROUND_Y);
@@ -331,34 +364,34 @@
   function render() {
     drawBackground(ctx);
 
-    // Draw Shards
     for (const s of shards) {
       ctx.save();
       ctx.fillStyle = s.color;
-      ctx.shadowColor = s.color;
-      ctx.shadowBlur = 12;
+      if (glowEnabled) {
+        ctx.shadowColor = s.color;
+        ctx.shadowBlur = 12;
+      }
       ctx.beginPath();
       ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
 
-    // Draw Obstacles
     for (const obs of obstacles) {
       ctx.save();
       ctx.fillStyle = obs.color;
-      ctx.shadowColor = obs.color;
-      ctx.shadowBlur = 14;
+      if (glowEnabled) {
+        ctx.shadowColor = obs.color;
+        ctx.shadowBlur = 14;
+      }
       ctx.fillRect(obs.x, obs.y, obs.width, obs.height);
       ctx.restore();
     }
 
-    // Draw Player
     if (currentState !== STATE.GAME_OVER) {
       player.draw(ctx);
     }
 
-    // Draw Particles
     for (const p of particles) {
       ctx.save();
       ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
@@ -370,7 +403,7 @@
 
   function gameLoop(timestamp) {
     if (!lastTime) lastTime = timestamp;
-    const dt = Math.min((timestamp - lastTime) / 1000, 0.05); // Cap delta time
+    const dt = Math.min((timestamp - lastTime) / 1000, 0.05);
     lastTime = timestamp;
 
     update(dt);
@@ -382,15 +415,16 @@
   // Input Handling
   window.addEventListener('keydown', (e) => {
     if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
-      e.preventDefault();
       if (currentState === STATE.PLAYING) {
+        e.preventDefault();
         player.jump();
-      } else if (currentState === STATE.MENU || currentState === STATE.GAME_OVER) {
+      } else if (currentState === STATE.GAME_OVER) {
+        e.preventDefault();
         startGame();
       }
     } else if (e.code === 'ArrowDown' || e.code === 'KeyS') {
-      e.preventDefault();
       if (currentState === STATE.PLAYING) {
+        e.preventDefault();
         player.slide(true);
       }
     }
@@ -402,9 +436,32 @@
     }
   });
 
+  // Menu Button Listeners
   startBtn.addEventListener('click', startGame);
+  instructionsBtn.addEventListener('click', () => showOverlay(instructionsScreen));
+  settingsBtn.addEventListener('click', () => showOverlay(settingsScreen));
+  exitBtn.addEventListener('click', () => showOverlay(exitScreen));
+  instructionsBackBtn.addEventListener('click', () => showOverlay(startScreen));
+  settingsBackBtn.addEventListener('click', () => showOverlay(startScreen));
+  reconnectMenuBtn.addEventListener('click', returnToMenu);
   restartBtn.addEventListener('click', startGame);
+  gameoverMenuBtn.addEventListener('click', returnToMenu);
 
-  // Start the loop
+  // Settings Listeners
+  difficultySelect.addEventListener('change', (e) => {
+    difficulty = e.target.value;
+  });
+
+  glowToggle.addEventListener('change', (e) => {
+    glowEnabled = e.target.checked;
+  });
+
+  resetScoreBtn.addEventListener('click', () => {
+    highScore = 0;
+    localStorage.setItem('firewallRunnerHighScore', '0');
+    highScoreEl.textContent = '0';
+  });
+
+  // Start loop
   requestAnimationFrame(gameLoop);
 })();
