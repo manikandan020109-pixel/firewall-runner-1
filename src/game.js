@@ -90,6 +90,93 @@
     if (overlay) overlay.classList.add('active');
   }
 
+  // Cyber Web Audio Synthesizer (background music + SFX)
+  const CyberAudio = (() => {
+    let ctx = null;
+    let musicTimer = null;
+    let beat = 0;
+    const enabled = true;
+    const bassNotes = [55, 55, 65.41, 73.42, 55, 55, 82.41, 73.42]; // A1 cyber bassline
+
+    function ensure() {
+      if (!ctx && (window.AudioContext || window.webkitAudioContext)) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        ctx = new AudioCtx();
+      }
+      if (ctx && ctx.state === 'suspended') {
+        ctx.resume().catch(() => {});
+      }
+      return ctx;
+    }
+
+    function tone(freq, duration, type = 'sine', volume = 0.08, endFreq = null) {
+      if (!enabled) return;
+      const ac = ensure();
+      if (!ac) return;
+      const osc = ac.createOscillator();
+      const gain = ac.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, ac.currentTime);
+      if (endFreq !== null) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), ac.currentTime + duration);
+      }
+      gain.gain.setValueAtTime(volume, ac.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + duration);
+      osc.connect(gain);
+      gain.connect(ac.destination);
+      osc.start();
+      osc.stop(ac.currentTime + duration);
+    }
+
+    return {
+      startMusic() {
+        if (!enabled || musicTimer) return;
+        ensure();
+        musicTimer = setInterval(() => {
+          const note = bassNotes[beat % bassNotes.length];
+          tone(note, 0.22, 'sawtooth', 0.032, note * 0.96);
+          if (beat % 2 === 0) {
+            tone(note * 4, 0.08, 'square', 0.012);
+          }
+          beat++;
+        }, 210);
+      },
+      stopMusic() {
+        if (musicTimer) {
+          clearInterval(musicTimer);
+          musicTimer = null;
+        }
+      },
+      jump() {
+        tone(220, 0.14, 'triangle', 0.08, 480);
+      },
+      slide() {
+        tone(180, 0.11, 'sawtooth', 0.05, 95);
+      },
+      shield() {
+        tone(340, 0.18, 'sine', 0.09, 680);
+      },
+      block() {
+        tone(520, 0.1, 'square', 0.07, 920);
+        setTimeout(() => tone(780, 0.12, 'triangle', 0.06, 1100), 40);
+      },
+      damage() {
+        tone(160, 0.24, 'sawtooth', 0.11, 52);
+      },
+      victory() {
+        this.stopMusic();
+        tone(523.25, 0.14, 'triangle', 0.09);
+        setTimeout(() => tone(659.25, 0.14, 'triangle', 0.09), 120);
+        setTimeout(() => tone(783.99, 0.28, 'triangle', 0.1), 240);
+      },
+      defeat() {
+        this.stopMusic();
+        tone(240, 0.22, 'sawtooth', 0.09, 140);
+        setTimeout(() => tone(150, 0.35, 'sawtooth', 0.1, 65), 180);
+      },
+    };
+  })();
+
   // Held movement keys for smooth horizontal control
   const keys = {
     left: false,
@@ -137,6 +224,7 @@
         // Shorter reaction window in Level 2+
         this.shieldTimer = level >= 2 ? 1.15 : 1.6;
         this.shieldCooldown = level >= 2 ? 2.6 : 3.0;
+        CyberAudio.shield();
         spawnParticles(this.x + this.width / 2, this.y + this.height / 2, '#00f3ff', 10);
       }
     },
@@ -169,6 +257,7 @@
         this.height = this.normalHeight;
         this.vy = JUMP_FORCE;
         this.jumpsLeft--;
+        CyberAudio.jump();
         spawnParticles(this.x + this.width / 2, this.y + this.height, '#00f3ff', 8);
       }
     },
@@ -177,6 +266,7 @@
       if (active && !this.isSliding) {
         this.isSliding = true;
         this.height = this.slideHeight;
+        CyberAudio.slide();
         if (this.y + this.normalHeight >= GROUND_Y - 2) {
           this.y = GROUND_Y - this.slideHeight;
         } else {
@@ -671,6 +761,7 @@
     invulnTimer = 0.8;
     damageFlashTimer = 0.35;
     screenShakeTimer = 0.25;
+    CyberAudio.damage();
     spawnParticles(player.x + player.width / 2, player.y + player.height / 2, '#ff0055', 14);
     spawnFloatingText(player.x + player.width / 2, player.y - 10, `-${amount} HP`, '#ff0055');
     updateHud();
@@ -713,11 +804,13 @@
     player.reset();
 
     updateHud();
+    CyberAudio.startMusic();
     showOverlay(null);
   }
 
   function returnToMenu() {
     currentState = STATE.MENU;
+    CyberAudio.stopMusic();
     obstacles = [];
     shards = [];
     particles = [];
@@ -737,6 +830,7 @@
 
   function triggerGameOver() {
     currentState = STATE.GAME_OVER;
+    CyberAudio.defeat();
     spawnParticles(player.x + player.width / 2, player.y + player.height / 2, '#ff0055', 24);
 
     const finalScore = Math.floor(score);
@@ -819,6 +913,7 @@
         if (shieldCircle && circleRectOverlap(shieldCircle, enBox)) {
           trainingBlocks++;
           score += 50;
+          CyberAudio.block();
           spawnParticles(en.x + en.width / 2, en.y + en.height / 2, '#00f3ff', 14);
           spawnFloatingText(en.x + en.width / 2, en.y - 8, 'BLOCKED! +50', '#00ffaa');
           enemies.splice(i, 1);
@@ -983,6 +1078,7 @@
         blockStreak++;
         const blockReward = 40 + Math.min(blockStreak - 1, 5) * 15;
         score += blockReward;
+        CyberAudio.block();
         spawnParticles(en.x + en.width / 2, en.y + en.height / 2, '#00f3ff', 14);
         const label = blockStreak > 1 ? `+${blockReward} BLOCK x${blockStreak}` : `+${blockReward} BLOCK`;
         spawnFloatingText(en.x + en.width / 2, en.y - 6, label, '#00f3ff');
