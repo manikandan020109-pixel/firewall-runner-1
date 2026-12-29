@@ -152,6 +152,53 @@
   let shards = [];
   let particles = [];
 
+  // Cyber Network Background (glowing nodes + digital particles)
+  const NODE_COUNT = 26;
+  const DIGITAL_PARTICLE_COUNT = 38;
+  const networkNodes = Array.from({ length: NODE_COUNT }, () => ({
+    x: Math.random() * canvas.width,
+    y: Math.random() * (GROUND_Y - 24),
+    vx: -18 - Math.random() * 28,
+    vy: (Math.random() - 0.5) * 16,
+    radius: 2 + Math.random() * 2.5,
+    pulse: Math.random() * Math.PI * 2,
+  }));
+
+  const digitalParticles = Array.from({ length: DIGITAL_PARTICLE_COUNT }, () => ({
+    x: Math.random() * canvas.width,
+    y: Math.random() * GROUND_Y,
+    size: 1.5 + Math.random() * 2,
+    speedX: -35 - Math.random() * 55,
+    speedY: -10 - Math.random() * 22,
+    alpha: 0.25 + Math.random() * 0.55,
+  }));
+
+  function updateBackground(dt) {
+    gridOffset = (gridOffset + speed * 0.5 * dt) % 40;
+
+    for (const node of networkNodes) {
+      node.x += node.vx * dt;
+      node.y += node.vy * dt;
+      node.pulse += dt * 2.5;
+
+      if (node.x < -20) {
+        node.x = canvas.width + 20;
+        node.y = Math.random() * (GROUND_Y - 24);
+      }
+      if (node.y < 10 || node.y > GROUND_Y - 16) {
+        node.vy *= -1;
+      }
+    }
+
+    for (const dp of digitalParticles) {
+      dp.x += dp.speedX * dt;
+      dp.y += dp.speedY * dt;
+
+      if (dp.x < -10) dp.x = canvas.width + 10;
+      if (dp.y < -10) dp.y = GROUND_Y - 4;
+    }
+  }
+
   function spawnObstacle() {
     const isHighGate = Math.random() < 0.35;
     if (isHighGate) {
@@ -259,7 +306,7 @@
   }
 
   function update(dt) {
-    gridOffset = (gridOffset + speed * 0.5 * dt) % 40;
+    updateBackground(dt);
 
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
@@ -327,10 +374,30 @@
   }
 
   function drawBackground(ctx) {
-    ctx.fillStyle = '#05070e';
+    // Dark cyber gradient backdrop
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+    bgGrad.addColorStop(0, '#040712');
+    bgGrad.addColorStop(0.7, '#060c1f');
+    bgGrad.addColorStop(1, '#08152e');
+    ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    ctx.strokeStyle = 'rgba(0, 243, 255, 0.08)';
+    // Subtle neon blue horizon glow
+    const horizonGlow = ctx.createRadialGradient(
+      canvas.width * 0.5,
+      GROUND_Y,
+      20,
+      canvas.width * 0.5,
+      GROUND_Y,
+      canvas.width * 0.55
+    );
+    horizonGlow.addColorStop(0, 'rgba(0, 180, 255, 0.16)');
+    horizonGlow.addColorStop(1, 'rgba(0, 180, 255, 0)');
+    ctx.fillStyle = horizonGlow;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Neon blue scrolling grid
+    ctx.strokeStyle = 'rgba(0, 210, 255, 0.09)';
     ctx.lineWidth = 1;
 
     for (let x = -gridOffset; x < canvas.width; x += 40) {
@@ -347,12 +414,62 @@
       ctx.stroke();
     }
 
+    // Perspective floor grid lines below GROUND_Y
+    ctx.strokeStyle = 'rgba(0, 210, 255, 0.18)';
+    for (let x = -gridOffset * 1.5; x < canvas.width + 120; x += 60) {
+      ctx.beginPath();
+      ctx.moveTo(x, GROUND_Y);
+      ctx.lineTo(x - 50, canvas.height);
+      ctx.stroke();
+    }
+
+    // Cyber network connections between nearby glowing nodes
+    for (let i = 0; i < networkNodes.length; i++) {
+      const a = networkNodes[i];
+      for (let j = i + 1; j < networkNodes.length; j++) {
+        const b = networkNodes[j];
+        const dx = a.x - b.x;
+        const dy = a.y - b.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist < 135) {
+          ctx.strokeStyle = `rgba(0, 215, 255, ${(1 - dist / 135) * 0.22})`;
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+          ctx.stroke();
+        }
+      }
+    }
+
+    // Glowing nodes
+    for (const node of networkNodes) {
+      const alpha = 0.45 + Math.sin(node.pulse) * 0.25;
+      ctx.save();
+      ctx.fillStyle = `rgba(0, 238, 255, ${alpha})`;
+      if (glowEnabled) {
+        ctx.shadowColor = '#00e5ff';
+        ctx.shadowBlur = 10;
+      }
+      ctx.beginPath();
+      ctx.arc(node.x, node.y, node.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Floating digital particles
+    for (const dp of digitalParticles) {
+      ctx.fillStyle = `rgba(0, 243, 255, ${dp.alpha})`;
+      ctx.fillRect(dp.x, dp.y, dp.size, dp.size);
+    }
+
+    // Glowing ground horizon line
     ctx.save();
     ctx.strokeStyle = '#00f3ff';
     ctx.lineWidth = 2;
     if (glowEnabled) {
       ctx.shadowColor = '#00f3ff';
-      ctx.shadowBlur = 10;
+      ctx.shadowBlur = 12;
     }
     ctx.beginPath();
     ctx.moveTo(0, GROUND_Y);
