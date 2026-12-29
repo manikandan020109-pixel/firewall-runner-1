@@ -68,6 +68,8 @@
   let level2TimeLeft = 45;
   let level = 1;
   let invulnTimer = 0;
+  let damageFlashTimer = 0;
+  let screenShakeTimer = 0;
   let trainingMode = false;
   let trainingMoved = false;
   let trainingBlocks = 0;
@@ -646,8 +648,11 @@
     if (invulnTimer > 0) return;
     health = Math.max(0, health - amount);
     invulnTimer = 0.8;
+    damageFlashTimer = 0.35;
+    screenShakeTimer = 0.25;
     spawnParticles(player.x + player.width / 2, player.y + player.height / 2, '#ff0055', 14);
     spawnFloatingText(player.x + player.width / 2, player.y - 10, `-${amount} HP`, '#ff0055');
+    updateHud();
     if (health <= 0) {
       triggerGameOver();
     }
@@ -663,6 +668,8 @@
     elapsedTime = 0;
     level = 1;
     invulnTimer = 0;
+    damageFlashTimer = 0;
+    screenShakeTimer = 0;
     trainingMode = true;
     trainingMoved = false;
     trainingBlocks = 0;
@@ -744,6 +751,8 @@
 
     const mult = DIFFICULTY_MULTIPLIERS[difficulty] || 1;
     if (invulnTimer > 0) invulnTimer = Math.max(0, invulnTimer - dt);
+    if (damageFlashTimer > 0) damageFlashTimer = Math.max(0, damageFlashTimer - dt);
+    if (screenShakeTimer > 0) screenShakeTimer = Math.max(0, screenShakeTimer - dt);
 
     // Level 1: Single-screen Training Level (no time pressure)
     if (trainingMode) {
@@ -1277,7 +1286,20 @@
     }
 
     if (currentState !== STATE.GAME_OVER) {
-      player.draw(ctx);
+      // Flicker player briefly while recovering from damage
+      const showPlayer = invulnTimer <= 0 || Math.floor(invulnTimer * 18) % 2 === 0;
+      if (showPlayer) {
+        player.draw(ctx);
+      }
+    }
+
+    // Screen-space red damage flash effect
+    if (damageFlashTimer > 0) {
+      ctx.save();
+      const flashAlpha = (damageFlashTimer / 0.35) * 0.32;
+      ctx.fillStyle = `rgba(255, 0, 60, ${flashAlpha})`;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.restore();
     }
 
     for (const p of particles) {
